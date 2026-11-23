@@ -47,7 +47,11 @@ from src.dashboard.layout import (
     active_filters_rq5,
     build_layout,
     build_overview,
+    filter_banner,
+    notes_block,
+    question_line,
 )
+from src.dashboard.styles import apply_theme
 
 
 @dataclass
@@ -64,8 +68,15 @@ def _configure_panel() -> None:
     import panel as pn
     import holoviews as hv
 
-    pn.extension(sizing_mode="stretch_width")
     hv.extension("bokeh", logo=False)
+    try:
+        import geoviews as gv
+
+        gv.extension("bokeh")
+    except Exception:  # noqa: BLE001 — map tiles are optional if GeoViews fails
+        pass
+    apply_theme()
+    pn.extension(sizing_mode="stretch_width")
 
 
 def create_explorer(tables: Optional[dict] = None) -> ExplorerApp:
@@ -98,7 +109,7 @@ def create_explorer(tables: Optional[dict] = None) -> ExplorerApp:
 
     @pn.depends(state.param.era, state.param.group_by)
     def rq1_filter_line(era, group_by):
-        return _md(f"**Active filters.** {active_filters_rq1(state)}")
+        return filter_banner(active_filters_rq1(state))
 
     @pn.depends(
         state.param.race_id,
@@ -142,7 +153,7 @@ def create_explorer(tables: Optional[dict] = None) -> ExplorerApp:
         state.param.selection_message,
     )
     def race_filter_line(race_id, highlight_driver_ids, y_mode, selection_message):
-        return _md(f"**Active filters.** {active_filters_race(state, data)}")
+        return filter_banner(active_filters_race(state, data))
 
     @pn.depends(state.param.min_race_count)
     def rq4_map_pane(min_race_count):
@@ -164,7 +175,7 @@ def create_explorer(tables: Optional[dict] = None) -> ExplorerApp:
 
     @pn.depends(state.param.circuit_metric, state.param.min_race_count)
     def rq4_filter_line(circuit_metric, min_race_count):
-        return _md(f"**Active filters.** {active_filters_rq4(state)}")
+        return filter_banner(active_filters_rq4(state))
 
     @pn.depends(
         state.param.entity_type,
@@ -192,65 +203,83 @@ def create_explorer(tables: Optional[dict] = None) -> ExplorerApp:
         state.param.selection_message,
     )
     def rq5_filter_line(entity_type, entity_ids, historical_metric, selection_message):
-        return _md(f"**Active filters.** {active_filters_rq5(state)}")
+        return filter_banner(active_filters_rq5(state))
 
     rq1_controls = pn.Row(
         widgets["era"],
         widgets["group_by"],
         widgets["reset_rq1"],
         sizing_mode="stretch_width",
+        align="end",
+        css_classes=["filter-bar"],
     )
     rq2_controls = pn.Column(
-        pn.Row(widgets["race"], widgets["reset_race"], sizing_mode="stretch_width"),
+        pn.Row(
+            widgets["race"],
+            widgets["reset_race"],
+            sizing_mode="stretch_width",
+            align="end",
+        ),
         widgets["drivers"],
         pn.Row(widgets["y_mode"], widgets["overlay"], sizing_mode="stretch_width"),
+        css_classes=["filter-bar"],
     )
     rq3_controls = pn.Column(
         _md("Pit views use the **same Grand Prix** as RQ2."),
         pn.Row(widgets["race"], sizing_mode="stretch_width"),
+        css_classes=["filter-bar"],
     )
     rq4_controls = pn.Row(
         widgets["circuit_metric"],
         widgets["min_race_count"],
         sizing_mode="stretch_width",
+        align="end",
+        css_classes=["filter-bar"],
     )
     rq5_controls = pn.Column(
-        pn.Row(widgets["entity_type"], widgets["historical_metric"]),
+        pn.Row(widgets["entity_type"], widgets["historical_metric"], align="end"),
         widgets["entities"],
+        css_classes=["filter-bar"],
     )
 
     overview = build_overview(build_summary_cards(data))
     rq1 = pn.Column(
         _md("## RQ1 — Grid → Finish"),
-        _md(
-            "*How strongly is starting position associated with classified finishing "
-            "position, and where do large position gains occur?*"
+        question_line(
+            "How strongly is starting position associated with classified finishing "
+            "position, and where do large position gains occur?"
         ),
         rq1_filter_line,
         rq1_controls,
+        _md(
+            "Each dot is a **classified** race result. Hover for the driver and "
+            "race. Zoom and pan with the toolbar on the right."
+        ),
         rq1_scatter_pane,
         rq1_change_pane,
         rq1_band_pane,
-        _md(rq1_notes()),
+        notes_block(rq1_notes()),
         sizing_mode="stretch_width",
+        margin=(8, 4),
     )
     rq2 = pn.Column(
         _md("## RQ2 — Race Progression"),
-        _md(
-            "*Within a selected race, how do drivers’ positions change throughout "
-            "the race?*"
+        question_line(
+            "Within a selected race, how do drivers’ positions change throughout "
+            "the race?"
         ),
         race_filter_line,
         rq2_controls,
         rq2_pane,
-        _md(rq2_notes()),
+        notes_block(rq2_notes()),
         sizing_mode="stretch_width",
+        margin=(8, 4),
     )
     rq3 = pn.Column(
         _md("## RQ3 — Pit Strategy"),
-        _md(
-            "*When do pit stops occur, how frequently are they made, and how are "
-            "pit-stop patterns associated with classified finishing position?*"
+        question_line(
+            "When do pit stops occur, how frequently are they made, and how are "
+            "pit-stop patterns associated with classified finishing position?"
         ),
         race_filter_line,
         rq3_controls,
@@ -258,31 +287,36 @@ def create_explorer(tables: Optional[dict] = None) -> ExplorerApp:
         rq3_timing_pane,
         rq3_finish_pane,
         rq3_duration_pane,
-        _md(rq3_notes()),
+        notes_block(rq3_notes()),
         sizing_mode="stretch_width",
+        margin=(8, 4),
     )
     rq4 = pn.Column(
         _md("## RQ4 — Circuit Differences"),
-        _md("*How do pit timing and stop-frequency patterns differ across circuits?*"),
+        question_line(
+            "How do pit timing and stop-frequency patterns differ across circuits?"
+        ),
         rq4_filter_line,
         rq4_controls,
         rq4_map_pane,
         rq4_compare_pane,
-        _md(rq4_notes()),
+        notes_block(rq4_notes()),
         sizing_mode="stretch_width",
+        margin=(8, 4),
     )
     rq5 = pn.Column(
         _md("## RQ5 — Driver / Constructor Explorer"),
-        _md(
-            "*How do selected drivers or constructors differ in historical "
-            "performance and reliability across eras?*"
+        question_line(
+            "How do selected drivers or constructors differ in historical "
+            "performance and reliability across eras?"
         ),
         rq5_filter_line,
         rq5_controls,
         rq5_pane,
         rq5_era_pane,
-        _md(rq5_notes()),
+        notes_block(rq5_notes()),
         sizing_mode="stretch_width",
+        margin=(8, 4),
     )
 
     view = build_layout(

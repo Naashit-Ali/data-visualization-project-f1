@@ -74,11 +74,17 @@ def test_grid_finish_requires_columns_and_keeps_point_count(analytical_tables):
     grid = prepare_grid_finish_scatter(
         analytical_tables["grid_finish_analysis"], era="2010s", max_points=None
     )
+    before = grid.copy()
     plot = create_grid_finish_plot(grid)
     assert _is_plot(plot)
     scatters = plot.traverse(lambda x: x, [hv.Scatter])
     assert scatters
     assert len(scatters[0].data) == len(grid)
+    pd.testing.assert_frame_equal(grid, before)
+    plotted = scatters[0].data
+    assert "grid_display" in plotted.columns
+    assert "original_grid" in plotted.columns
+    assert not plotted["grid_display"].equals(plotted["original_grid"].astype(float))
     with pytest.raises(VisualizationInputError, match="Missing required columns"):
         create_grid_finish_plot(pd.DataFrame({"x": [1]}))
 

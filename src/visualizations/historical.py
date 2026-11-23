@@ -23,8 +23,8 @@ from src.visualizations.prep import (
 from src.visualizations.style import (
     HIGHLIGHT_PALETTE,
     PLOT_HEIGHT,
-    PLOT_WIDTH,
     PLOT_WIDTH_WIDE,
+    apply_interactive,
     apply_invert_yaxis,
     base_opts,
     pop_invert_flag,
@@ -49,6 +49,22 @@ _ENTITY = {
 
 # Position-like metrics: invert so a better (lower) number sits higher.
 _INVERT_METRICS = {"average_classified_finish", "average_grid"}
+
+_ERA_METRIC_LABELS = {
+    "dnf_rate": "DNF rate",
+    "average_grid": "Avg. grid",
+    "average_classified_finish": "Avg. classified finish",
+}
+_ERA_TABLE_LABELS = {
+    "era": "era",
+    "n_seasons": "seasons",
+    "result_records": "results",
+    "classified_finishes": "classified",
+    "dnf_count": "DNFs",
+    "dnf_rate": "DNF rate",
+    "average_grid": "avg grid",
+    "average_classified_finish": "avg finish",
+}
 
 
 def create_historical_explorer(
@@ -108,18 +124,31 @@ def create_historical_explorer(
         legend="right",
     )
     invert_axis = pop_invert_flag(opts)
-    return apply_invert_yaxis(
+    lines = apply_invert_yaxis(
         season_df.hvplot.line(
             x="race_year",
             y=metric,
             by=spec["name"],
             color=hv.Cycle(list(HIGHLIGHT_PALETTE)),
-            hover_cols=hover,
+            hover=False,
             line_width=2.5,
             **opts,
         ),
         invert_axis,
     )
+    points = apply_invert_yaxis(
+        season_df.hvplot.scatter(
+            x="race_year",
+            y=metric,
+            by=spec["name"],
+            color=hv.Cycle(list(HIGHLIGHT_PALETTE)),
+            size=8,
+            hover_cols=hover,
+            legend=False,
+        ),
+        invert_axis,
+    )
+    return apply_interactive(lines * points)
 
 
 def create_era_summary(
@@ -127,14 +156,16 @@ def create_era_summary(
     *,
     metrics: Optional[tuple[str, ...]] = None,
     title: Optional[str] = None,
-    width: int = PLOT_WIDTH,
-    height: int = 260,
+    width: int = PLOT_WIDTH_WIDE,
+    height: int = 380,
 ):
     """Decade heatmap plus denominator table.
 
     DNF rate in ``prepare_era_metric_table`` is entries-weighted
     (``dnf_count / result_records``). Average classified finish is not
     comparable across decades with different field sizes without that context.
+    Colour is scaled **within each metric** so DNF rate (0–1) is not plotted
+    on the same scale as average finish (~6–13).
     """
     chosen = tuple(metrics) if metrics is not None else ERA_SUMMARY_METRICS
     for metric in chosen:
@@ -142,22 +173,55 @@ def create_era_summary(
     require_columns(era_table, ["era", *chosen])
     require_non_empty(era_table, "Era summary has no rows.")
     heading = title or (
-        "Era summary (entries-weighted)  ·  "
+        "Era summary (colour scaled within each metric)  ·  "
         "field size differs by decade — not a skill ranking"
     )
-    opts = base_opts(
-        title=heading,
-        xlabel="Metric",
-        ylabel="Era",
+    extra = [
+        c
+        for c in ("n_seasons", "result_records", "classified_finishes", "dnf_count")
+        if c in era_table.columns
+    ]
+    long = era_table.melt(
+        id_vars=["era", *extra],
+        value_vars=list(chosen),
+        var_name="metric",
+        value_name="value",
+    )
+    labels = [_ERA_METRIC_LABELS.get(m, m.replace("_", " ")) for m in chosen]
+    long["metric_label"] = pd.Categorical(
+        long["metric"].map(lambda m: _ERA_METRIC_LABELS.get(m, m.replace("_", " "))),
+        categories=labels,
+        ordered=True,
+    )
+    long["value"] = pd.to_numeric(long["value"], errors="coerce")
+    long["color_value"] = long.groupby("metric", observed=False)["value"].transform(
+        _within_metric_scale
+    )
+    heat = long.hvplot.heatmap(
+        x="metric_label",
+        y="era",
+        C="color_value",
+        hover_cols=["value", "result_records", "classified_finishes", "n_seasons"],
+        clim=(0, 1),
+        cmap="YlOrRd",
+        colorbar=True,
+        clabel="Low → high within metric",
         width=width,
         height=height,
-        legend=False,
-        colorbar=True,
-    )
-    pop_invert_flag(opts)
-    heat = era_table.set_index("era")[list(chosen)].hvplot.heatmap(
-        cmap="YlOrRd",
-        **opts,
+        title=heading,
+        xlabel="",
+        ylabel="Era",
+        tools=["hover"],
+        rot=0,
+    ).opts(
+        invert_yaxis=True,
+        toolbar="right",
+        fontsize={
+            "title": "13pt",
+            "labels": "11pt",
+            "xticks": "10pt",
+            "yticks": "10pt",
+        },
     )
     table_cols = [
         c
@@ -171,12 +235,29 @@ def create_era_summary(
         )
         if c in era_table.columns
     ]
-    table = era_table[table_cols].hvplot.table(
-        title="Denominators (result records / classified finishes)",
-        width=width,
-        height=240,
+    shown = era_table[table_cols].copy()
+    if "dnf_rate" in shown.columns:
+        shown["dnf_rate"] = pd.to_numeric(shown["dnf_rate"], errors="coerce").round(3)
+    for col in ("average_grid", "average_classified_finish"):
+        if col in shown.columns:
+            shown[col] = pd.to_numeric(shown[col], errors="coerce").round(2)
+    shown = shown.rename(
+        columns={c: _ERA_TABLE_LABELS.get(c, c.replace("_", " ")) for c in shown.columns}
     )
-    return heat + table
+    table = shown.hvplot.table(
+        title="Denominators (result records / classified finishes)",
+        width=max(width, 980),
+        height=max(300, 56 + 30 * len(shown)),
+    )
+    return (heat + table).cols(1)
+
+
+def _within_metric_scale(series: pd.Series) -> pd.Series:
+    values = pd.to_numeric(series, errors="coerce")
+    low, high = values.min(), values.max()
+    if pd.isna(low) or pd.isna(high) or high == low:
+        return pd.Series(0.5, index=series.index)
+    return (values - low) / (high - low)
 
 
 def create_driver_constructor_explorer(*args, **kwargs):

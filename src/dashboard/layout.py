@@ -10,10 +10,32 @@ from typing import Any, Callable, Optional
 from src.dashboard.data import race_label_for_id
 
 
-def _md(text: str):
+def _md(text: str, css_classes=None):
     import panel as pn
 
-    return pn.pane.Markdown(text, sizing_mode="stretch_width")
+    return pn.pane.Markdown(
+        text,
+        sizing_mode="stretch_width",
+        css_classes=list(css_classes or []),
+    )
+
+
+def filter_banner(text: str):
+    import panel as pn
+
+    return pn.pane.Markdown(
+        f"**Active filters.** {text}",
+        sizing_mode="stretch_width",
+        css_classes=["filter-banner"],
+    )
+
+
+def notes_block(text: str):
+    return _md(text, css_classes=["notes-block"])
+
+
+def question_line(text: str):
+    return _md(f"*{text}*", css_classes=["question-line"])
 
 
 def build_overview(summary_cards) -> Any:
@@ -33,8 +55,8 @@ position *causes* race results.
 Source: [Kaggle Formula 1 World Championship dataset](https://www.kaggle.com/datasets/rohanrao/formula-1-world-championship-1950-2020/data)
 (Ergast). Sunday Grands Prix only. Starting position is `results.grid`, not
 qualifying. There is no tyre or weather table in this project.
-
-"""
+""",
+            css_classes=["overview-copy"],
         ),
         summary_cards,
         _md(
@@ -69,9 +91,11 @@ chart.
 - Circuits with one modern race stay visible by default.
 - Championship points are **not** compared across scoring eras.
 - No tyre-strategy or weather-strategy claims.
-"""
+""",
+            css_classes=["overview-copy"],
         ),
         sizing_mode="stretch_width",
+        margin=(8, 0, 16, 0),
     )
 
 
@@ -142,15 +166,24 @@ def build_layout(tabs_items, header_subtitle: str = "") -> Any:
     """Tabs inside a compact academic header. Charts keep most of the space."""
     import panel as pn
 
-    header = _md(
+    subtitle = header_subtitle or "Historical Performance & Modern Race Strategy"
+    header = pn.pane.Markdown(
         f"""
 # F1 Race Strategy Explorer
-**Historical Performance & Modern Race Strategy**
-{header_subtitle}
-"""
+**{subtitle}**
+""",
+        sizing_mode="stretch_width",
+        css_classes=["explorer-header"],
     )
     tabs = pn.Tabs(*tabs_items, dynamic=True, sizing_mode="stretch_width")
-    return pn.Column(header, tabs, sizing_mode="stretch_width")
+    return pn.Column(
+        header,
+        tabs,
+        sizing_mode="stretch_width",
+        css_classes=["explorer-shell"],
+        max_width=1260,
+        styles={"margin": "0 auto"},
+    )
 
 
 def build_layout_from_parts(*args, **kwargs):

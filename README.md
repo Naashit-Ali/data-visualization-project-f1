@@ -1,51 +1,66 @@
 # Formula 1 Race Strategy Explorer
 
-Development status: **Phase 7 complete — Dashboard available locally**
+University **Data Visualization Methods** project.
 
-Interactive dashboard: **available locally** (not deployed)
+An interactive Python dashboard for exploring Formula 1 **historical race outcomes (1950–2024)** and **modern pit-and-progression strategy (2011–2024)**.
+
+**Status:** Phases 1–7 complete. Dashboard runs locally. Presentation / final report (Phase 8) is not started.
+
+```bash
+source .venv/bin/activate
+panel serve dashboard.py --show
+```
+
+Then open [http://localhost:5006/dashboard](http://localhost:5006/dashboard).
 
 ---
 
-## Overview
+## What this project is
 
-This university **Data Visualization Methods** project is an interactive analytical dashboard for exploring Formula 1 race outcomes and strategy.
+A **PyViz analytical explorer**. A user filters eras, races, circuits, drivers, and constructors, then inspects linked charts of:
 
-It is **not** a collection of static charts. The intended product is a Python / PyViz dashboard that lets a user filter seasons, races, circuits, drivers, and constructors, then investigate linked views of:
+1. starting grid versus classified finishing position
+2. lap-by-lap race-position change in one Grand Prix
+3. pit-stop timing, count, and duration
+4. circuit-level pit patterns (with sample size)
+5. a small number of driver or constructor careers, plus era denominators
 
-- starting grid versus classified finishing position
-- lap-by-lap race-position progression
-- pit-stop timing, frequency, and duration
-- circuit-level differences
-- driver and constructor patterns
+The work is **descriptive visualization**. Charts show associations, distributions, and sample size. They do not forecast races, rank “best” drivers, or claim that grid, pits, or geography *cause* results.
 
-The project uses the PyViz stack (Panel, HoloViews, hvPlot, Bokeh, GeoViews) for the final application.
+### What this project is not
+
+- a machine-learning model or predictor
+- a tyre-strategy simulator (the source files have no reliable tyre compounds)
+- a weather-strategy study (no weather table)
+- a championship-points ranking across eras (scoring systems changed)
+- a sprint-race analysis (Sunday Grands Prix only)
 
 ---
 
 ## Research questions
 
-1. **RQ1 — Starting position.** How does starting grid position relate to classified finishing position across races, drivers, constructors, seasons, and circuits?
-2. **RQ2 — Race progression.** How does a driver's race position change throughout a race?
-3. **RQ3 — Pit-stop strategy.** How do pit-stop frequency and timing vary, and how are they associated with race-position changes?
-4. **RQ4 — Circuit differences.** How do race performance and pit-stop patterns differ between circuits?
-5. **RQ5 — Driver / constructor patterns.** How do race performance and strategic patterns differ between drivers and constructors across seasons?
-
-Tyre-compound / stint analysis is **out of scope**. The source dataset does not contain reliable tyre information, and no external tyre dataset will be added.
-
-Sprint races are **excluded** from the main dashboard. Sunday Grand Prix races are the unit of analysis.
+| ID | Question | Window |
+|---|---|---|
+| **RQ1** | How strongly is starting position associated with classified finishing position, and where do large position gains occur? | 1950–2024 |
+| **RQ2** | Within a selected race, how do drivers’ positions change throughout the race? | 2011–2024 |
+| **RQ3** | When do pit stops occur, how frequently are they made, and how are pit-stop patterns associated with classified finishing position? | 2011–2024 |
+| **RQ4** | How do pit timing and stop-frequency patterns differ across circuits? | 2011–2024 |
+| **RQ5** | How do selected drivers or constructors differ in historical performance and reliability across eras? | 1950–2024 |
 
 ---
 
 ## Dataset
 
-- **Kaggle:** [Formula 1 World Championship (1950–2020) by Rohan Rao](https://www.kaggle.com/datasets/rohanrao/formula-1-world-championship-1950-2020/data)
-- **Original source:** Ergast Formula 1 API / database
-- **Local coverage in this copy:** seasons **1950–2024**, 1,125 Grands Prix
-- **Immutable originals:** `dataset/`
-- **Canonical raw copy used by code:** `data/raw/`
-- **Processed outputs:** `data/processed/` (see `data/processed/DATA_DICTIONARY.md`)
+| Item | Detail |
+|---|---|
+| **Kaggle** | [Formula 1 World Championship (1950–2020) by Rohan Rao](https://www.kaggle.com/datasets/rohanrao/formula-1-world-championship-1950-2020/data) |
+| **Original database** | Ergast Formula 1 API / database |
+| **Coverage in this copy** | Seasons **1950–2024**, 1,125 Grands Prix, 861 drivers, 212 constructors, 77 circuits |
+| **Canonical files used by code** | `data/raw/` |
+| **Processed outputs** | `data/processed/` |
+| **Missing-value sentinel** | Ergast `\N` is converted to pandas NA on load. Original CSVs are never overwritten. |
 
-Ergast missing values are stored as the literal `\N`. Loaders convert that sentinel to pandas NA. Original files are never overwritten.
+Starting position is `results.grid`, **not** qualifying position. Sprint races are excluded.
 
 ### Files used
 
@@ -53,195 +68,301 @@ Ergast missing values are stored as the literal `\N`. Loaders convert that senti
 
 **Supporting:** `seasons`, `qualifying`
 
-**Present but not used in the core dashboard:** `driver_standings`, `constructor_standings`, `constructor_results`, `sprint_results`
+**Present, not used in the dashboard:** `driver_standings`, `constructor_standings`, `constructor_results`, `sprint_results`
 
-Starting position comes from `results.grid`, not from qualifying position.
+`data/raw/` is the copy the pipeline reads. An extra `dataset/` folder, if present, is only the original download. It is **not** required to serve the dashboard.
 
----
+### Why two analysis windows
 
-## Analysis windows
+| Window | Years | Used for | Why |
+|---|---|---|---|
+| Historical | 1950–2024 | RQ1, RQ5 | Classified grid/finish and career series exist for the full championship era |
+| Modern strategy | 2011–2024 | RQ2, RQ3, RQ4 | Pit-stop rows begin in 2011. Lap times exist from 1996, but strategy views stay in 2011–2024 so pits and trajectories remain comparable |
 
-These windows were approved after Phase 1 inspection. Do not mix them.
-
-| Window | Years | Used for |
-|---|---|---|
-| Historical | 1950–2024 | RQ1, RQ5 |
-| Modern strategy | 2011–2024 | RQ2, RQ3, RQ4 |
-
-Pit-stop data begins in 2011. Lap-position data is available from 1996, but strategy views stay in the 2011–2024 window so pit and trajectory data remain comparable.
+Do not mix 1950s classified results onto a modern pit map.
 
 ---
 
-## Data preparation (Phase 3)
+## Approach (methods)
 
-Cleaning adds flags and types. It does **not** delete unusual historical records.
+The project is a **layered visualization pipeline**, not a single notebook of charts.
 
-- `results.grid` is the starting position. `grid = 0` is flagged (`normal_grid` / `pit_lane_or_zero_start` / `non_starter_or_unclassified`), not treated as a normal grid slot.
-- Classified finish is `results.position` (`classified_finish_position`). `positionOrder` is not used as finish position.
-- Shared drives (1950–1978) stay in `results_clean` and are excluded from `grid_finish_analysis`.
-- Pit-stop **count** is the number of pit-stop rows, not `max(stop)` (2024 Monaco numbering is unreliable).
-- Pit durations longer than 60s are flagged; stops longer than 180s are labelled `likely_race_interruption` for duration statistics only. The rows remain for pit-count and pit-lap analysis.
-- Country labels keep the original value plus `country_normalized` for USA/United States, UK, and Korea.
-
-Run `python main.py` to validate raw files, refresh cleaned tables, and rebuild analytical tables.
-
----
-
-## Feature engineering (Phase 4)
-
-Analytical tables in `data/processed/` (see the data dictionary for full definitions):
-
-| File | Grain | Window |
-|---|---|---|
-| `grid_finish_analysis.csv` | classified driver-race with grid ≥ 1 | 1950–2024 |
-| `race_progression.csv` | driver × lap × race | 2011–2024 |
-| `driver_race_summary.csv` | driver × race | 2011–2024 |
-| `pit_stop_analysis.csv` | one pit stop | 2011–2024 |
-| `pit_strategy_summary.csv` | driver × race pit profile | 2011–2024 |
-| `circuit_strategy_summary.csv` | one circuit | 2011–2024 |
-| `driver_season_summary.csv` | driver × season | 1950–2024 |
-| `constructor_season_summary.csv` | constructor × season | 1950–2024 |
-
-`position_change = grid - classified finish` (positive = gained places). Finish groups are position bands (`P1` … `P11+`), not historical points thresholds. Pit count is the number of pit-stop rows. Tyre compounds are not inferred.
-
----
-
-## Exploratory visualization (Phase 5)
-
-Phase 5 prototypes charts against the analytical tables. It does **not** build the
-Panel dashboard, widgets, linked filters, or deployment.
-
-- Notebook: `notebooks/04_visualization_experiments.ipynb`
-- Decision log: `data/processed/VISUALIZATION_DECISIONS.md`
-- Plot input helpers: `src/visualizations/prep.py` (filter / sample / cap series)
-- Chart builders: `src/visualizations/` (`create_*` functions; no dashboard state)
-
-**Exploratory status:** candidate encodings were built, inspected, and marked
-KEEP / MODIFY / REJECT. Observations below are **preliminary**, not project findings.
-
-**Preliminary candidates for Phase 6 (7 components):**
-
-1. Grid vs Finish Explorer
-2. Race Position Trajectory (inverted Y, one race)
-3. Pit-Stop Timeline
-4. Pit Timing / Strategy Distribution
-5. Circuit point map (GeoViews)
-6. Circuit comparison dot plot
-7. Driver / Constructor historical explorer (selected series)
-
-**Limitations discovered while prototyping** (still true in later phases):
-
-- RQ1 uses classified finishes only — retirements are not in that scatter.
-- Do not plot all ~320k lap rows; filter to one race first (~1,000 rows).
-- `no_stop` driver-races are almost never classified (23 of 405).
-- Circuit samples include n = 1 (Mugello); Algarve’s median first-pit lap is fragile.
-- Raw points are not comparable across scoring eras; average classified finish
-  shifts with field size.
-- hvPlot violin needs SciPy (not installed); box plots and Matplotlib violins were used.
-
----
-
-## Visualization prototypes (Phase 6)
-
-Reusable HoloViews / hvPlot / GeoViews functions now exist. They accept prepared
-DataFrames and explicit parameters. They do **not** create the Panel dashboard,
-global widgets, or linked filters.
-
-| Component | Function | Grain |
-|---|---|---|
-| Grid vs finish | `create_grid_finish_plot` | classified driver-race |
-| Position-change / grid-band boxes | `create_position_change_distribution`, `create_grid_band_finish_distribution` | classified driver-race |
-| Race trajectory | `create_race_trajectory` | one race, driver × lap |
-| Pit timeline | `create_pit_timeline` | one race, one pit-stop |
-| Pit strategy distributions | `create_pit_timing_distribution`, `create_pit_count_vs_finish`, `create_pit_duration_distribution` | driver-race / pit-stop |
-| Circuit map / comparison | `create_circuit_map`, `create_circuit_comparison` | one circuit |
-| Historical explorer / era | `create_historical_explorer`, `create_era_summary` | driver/constructor × season |
-
-Notebook `04_visualization_experiments.ipynb` calls these functions.
-
----
-
-## Dashboard (Phase 7)
-
-Panel application around the Phase 6 visualization functions. Widgets update
-shared state; state filters copies of the analytical tables; Phase 6 `create_*`
-functions draw the charts. Visualization modules do not import Panel widgets.
-
-### Launch
-
-```bash
-source .venv/bin/activate
-panel serve dashboard.py --show
+```text
+Kaggle / Ergast CSVs
+        ↓
+data/raw/          (untouched originals used by code)
+        ↓
+validate           (keys, types, windows, missingness)
+        ↓
+clean              (flags and types; unusual rows kept)
+        ↓
+feature tables     (one grain per research question)
+        ↓
+prep + create_*    (HoloViews / hvPlot / GeoViews; no Panel widgets)
+        ↓
+Panel dashboard    (widgets → state → filtered copies → charts)
 ```
 
-Alternative:
+### Method choices
 
-```bash
-python -m src.dashboard.app
+| Choice | What we did | Why |
+|---|---|---|
+| **Descriptive, not inferential** | No regression “effects”, no p-values as the story | The course product is visual analysis with honest denominators |
+| **Associational language** | “associated with”, never “causes” | Grid, pits, and circuits are confounded by safety cars, weather, reliability, field size |
+| **Grain-first tables** | Each CSV has one explicit grain (result, lap, pit, circuit, season) | Shared drives and multi-stop races break “one driver, one race” |
+| **Filter before plot** | One `raceId` before ~320k laps | Plotting the full lap file is the wrong chart even if it renders |
+| **Invert position axes** | P1 at the **top** | Matches how a timing screen is read |
+| **Small categorical colour** | At most 6 highlighted series | 861 drivers cannot share a legend |
+| **Sample size as size / hover** | Circuit marker size = `race_count` | n = 1 (Mugello) stays visible; it is not “importance” |
+| **No silent drops** | Flags instead of deleting odd records | `grid = 0`, long pits, shared drives are historically real |
+| **Reusable chart functions** | Phase 6 `create_*` stay Panel-independent | Same plots in the notebook and the dashboard; easier to test |
+
+Column definitions: `data/processed/DATA_DICTIONARY.md`.  
+Keep / reject encodings: `data/processed/VISUALIZATION_DECISIONS.md`.
+
+---
+
+## Libraries (and the job of each)
+
+Python **3.9**, packages pinned in `requirements.txt`.
+
+### Data and tests
+
+| Library | Version | Role |
+|---|---|---|
+| **pandas** | 2.3.3 | Load CSVs, joins, group-bys, analytical tables |
+| **numpy** | 2.0.2 | Numeric flags, marker sizes, jitter, weighted means |
+| **pytest** | 8.4.2 | Grain, windows, caps, dashboard construction |
+
+### Exploration
+
+| Library | Version | Role |
+|---|---|---|
+| **Jupyter / Notebook** | 1.1.1 / 7.5.7 | Phases 1 and 5 inspection (`notebooks/`) |
+| **Matplotlib** | 3.9.4 | Static EDA (including violins). Interactive charts do **not** use SciPy KDE |
+
+SciPy is **not** installed. hvPlot violin needs it, so interactive distributions are **box plots**.
+
+### Interactive visualization (PyViz)
+
+| Library | Version | Role |
+|---|---|---|
+| **Panel** | 1.4.5 | Dashboard layout, tabs, widgets, `pn.depends` |
+| **param** | 2.2.1 | `ExplorerState` (shared filter state) |
+| **HoloViews** | 1.20.2 | Plot objects, overlays, layouts |
+| **hvPlot** | 0.11.3 | pandas → scatter, line, box, heatmap, table |
+| **Bokeh** | 3.4.3 | Browser rendering: hover, pan, zoom, toolbar |
+| **GeoViews** | 1.12.0 | Circuit **point** map (not track outlines) |
+| **Cartopy / Shapely / pyproj** | 0.23.0 / 2.0.7 / 3.6.1 | GeoViews coordinate support |
+| **colorcet** | 3.1.0 | Colour maps used through HoloViews |
+
+There is **no React, D3, or Plotly** app. The served product is Panel + Bokeh.
+
+---
+
+## From start to finish (what each phase did)
+
+### Phase 1 — Dataset inspection
+
+Inspected every CSV: grain, keys, `\N` missingness, year coverage, sprint vs Sunday races.
+
+**Approved decisions that still bind later phases:**
+
+- historical window 1950–2024 for RQ1 / RQ5
+- modern window 2011–2024 for RQ2–RQ4
+- Sunday Grands Prix only
+- start = `results.grid`, not qualifying
+- no tyre or weather join
+- no causal claims
+
+Notebook: `notebooks/01_data_exploration.ipynb`.
+
+### Phase 2 — Environment and structure
+
+Created `.venv`, pinned `requirements.txt`, and a `src/` package so paths resolve from the repository root (`src/config.py`). No machine-specific absolute paths.
+
+Layout:
+
+```text
+data/raw/          canonical Ergast CSVs (do not edit)
+data/processed/    cleaned + analytical tables
+notebooks/         inspection and visualization experiments
+src/               load, clean, validate, transform, visualise, dashboard
+tests/             pytest
+dashboard.py       Panel serve entry
+main.py            validate → clean → rebuild analytical tables
 ```
 
-`dashboard.py` is the serve entry at the repository root so the `src` package
-imports cleanly. `src/dashboard/app.py` holds the application code.
+### Phase 3 — Cleaning
 
-### Sections
+Cleaning **adds types and flags**. It does not delete unusual historical rows.
 
-| Tab | Question |
+| Rule | Implementation |
 |---|---|
-| Overview | Coverage, how to use, limitations |
-| RQ1 — Grid → Finish | Classified finish vs starting grid (inverted Y) |
-| RQ2 — Race Progression | One-race trajectory, highlight-on-grey (max 6) |
-| RQ3 — Pit Strategy | Timeline, timing, count vs finish, duration (same race as RQ2) |
-| RQ4 — Circuits | Point map + comparison (not a ranking) |
-| RQ5 — Drivers / Constructors | Selected series (max 6) + era denominators |
+| Missing values | `\N` → pandas NA; never filled with 0 |
+| Starting grid | `results.grid`; `grid = 0` flagged (`pit_lane_or_zero_start` / `non_starter_or_unclassified`), not treated as a normal slot |
+| Classified finish | `results.position` as `classified_finish_position`. `positionOrder` is **not** the finish used in RQ1 |
+| Shared drives (1950–1978) | Kept in `results_clean`; excluded from `grid_finish_analysis` |
+| Pit count | **Row count**, not `max(stop)` (2024 Monaco stop numbers are unreliable) |
+| Pit duration | `normal_service` ≤ 60s; `unusually_long` 60–180s; `likely_race_interruption` > 180s. Long rows stay for count/lap views; they are dropped only from the normal-service duration histogram |
+| Countries | Original label kept; `country_normalized` only for USA / United States, UK, United Kingdom, Korea / South Korea |
 
-### Defaults
+Code: `src/data/cleaning.py`, `src/data/validation.py`. Notebook: `notebooks/02_data_cleaning.ipynb`.
+
+### Phase 4 — Feature engineering
+
+Built **eight analytical tables**, each with one grain and one window.
+
+| File | Grain | Window | Serves |
+|---|---|---|---|
+| `grid_finish_analysis.csv` | classified driver-race, grid ≥ 1, not shared drive (15,671 rows) | 1950–2024 | RQ1 |
+| `race_progression.csv` | driver × lap × race | 2011–2024 | RQ2 |
+| `driver_race_summary.csv` | driver × race | 2011–2024 | defaults, highlights |
+| `pit_stop_analysis.csv` | one pit-stop row | 2011–2024 | RQ3 |
+| `pit_strategy_summary.csv` | driver × race pit profile | 2011–2024 | RQ3 |
+| `circuit_strategy_summary.csv` | one circuit (35 modern venues) | 2011–2024 | RQ4 |
+| `driver_season_summary.csv` | driver × season | 1950–2024 | RQ5 |
+| `constructor_season_summary.csv` | constructor × season | 1950–2024 | RQ5 |
+
+**Derived fields used in charts:**
+
+- `position_change = grid − classified finish` (positive = gained places)
+- `grid_group`: front row (1–2), 3–5, 6–10, 11–15, 16+
+- `finish_group`: P1, P2, P3, P4–P10, P11+ (position bands, **not** historic points thresholds)
+- `era`: 1950s … 2020s
+- pit timing as a fraction of race length (early / middle / late) when `race_lap_count` is valid
+- entries-weighted DNF rate: `dnf_count / result_records`
+
+Tyre compounds are **not** inferred from pit laps.
+
+Code: `src/data/transformation.py`. Notebook: `notebooks/03_feature_engineering.ipynb`.
+
+Rebuild everything from raw:
+
+```bash
+python main.py
+```
+
+### Phase 5 — Exploratory visualization
+
+Prototyped encodings against the analytical tables. Marked each candidate **KEEP / MODIFY / REJECT**. Did **not** build the dashboard yet.
+
+**Kept for later phases:**
+
+1. Grid vs finish scatter
+2. Position-change and grid-band box plots
+3. One-race inverted-Y trajectory, highlight-on-grey
+4. Pit timeline + optional overlay on the trajectory
+5. Pit timing, count vs finish, split duration
+6. Circuit point map + ordered comparison
+7. Selected driver/constructor series + era table
+
+**Rejected:** all-driver spaghetti, cross-era raw points ranking, plotting all 320k laps, silent drop of n = 1 circuits, parallel coordinates, combined raw pit-duration scatter.
+
+Notebook: `notebooks/04_visualization_experiments.ipynb`.  
+Log: `data/processed/VISUALIZATION_DECISIONS.md`.
+
+### Phase 6 — Reusable visualization functions
+
+HoloViews / hvPlot / GeoViews builders that take a **prepared DataFrame** and explicit parameters. They do **not** import Panel widgets.
+
+| Function | Chart | Encoding |
+|---|---|---|
+| `create_grid_finish_plot` | scatter | x = grid, y = classified finish (P1 on top); optional colour by place change; display-only jitter so stacked integers can be hovered |
+| `create_position_change_distribution` | box | `position_change` by grid band or era |
+| `create_grid_band_finish_distribution` | box | finish by starting group; inverted Y |
+| `create_race_trajectory` | line + points | one race; grey field + ≤6 highlights; Y = position or places from grid; optional pit marks |
+| `create_pit_timeline` | marks | driver × lap for one race |
+| `create_pit_timing_distribution` | box | first-pit fraction by stop-count category |
+| `create_pit_count_vs_finish` | box | classified finish by `pit_count_category` (associational) |
+| `create_pit_duration_distribution` | histogram | normal-service seconds only |
+| `create_circuit_map` | GeoViews points | colour = median first-pit lap; size = race count; OSM tiles |
+| `create_circuit_comparison` | ordered dots | analytical sort, not a ranking |
+| `create_historical_explorer` | line + scatter | ≤6 series; `total_points` rejected |
+| `create_era_summary` | heatmap + table | colour scaled **within each metric**; denominators beside DNF / finish |
+
+Input filters, caps, and hover columns live in `src/visualizations/prep.py`. Shared fonts, tools, and palettes live in `src/visualizations/style.py`.
+
+**Interactivity on every core view:** hover, pan, wheel zoom, box zoom, reset. Hover on overlay lines is disabled where it would steal the scatter tooltip (RQ1 diagonal; grey field on RQ2).
+
+### Phase 7 — Dashboard
+
+Panel application around the Phase 6 functions.
+
+```text
+widget  →  ExplorerState  →  filter a copy  →  prep  →  create_*  →  HoloViews pane
+```
+
+| Module | Role |
+|---|---|
+| `dashboard.py` | Serve entry (`panel serve dashboard.py --show`) |
+| `src/dashboard/app.py` | Wire state to views (`create_app`, `create_explorer`) |
+| `src/dashboard/data.py` | Load analytical CSVs **once** (`lru_cache`); default race and highlights |
+| `src/dashboard/filters.py` | `ExplorerState` + widgets (no plot construction) |
+| `src/dashboard/components.py` | View builders; catch empty filters as messages, not tracebacks |
+| `src/dashboard/layout.py` | Tabs, overview copy, filter banners, notes |
+| `src/dashboard/styles.py` | Light academic CSS (cream page, dark text, red accent) |
+
+**Tabs:** Overview · RQ1 Grid → Finish · RQ2 Race Progression · RQ3 Pit Strategy · RQ4 Circuits · RQ5 Drivers / Constructors
+
+**Linking**
+
+- One `race_id` drives RQ2 trajectory, pit overlay, and RQ3 timeline.
+- Changing race resets highlights to that race’s classified finishers (max 6).
+- RQ1 era does not leak into modern RQ4/RQ5 windows.
+- RQ5 entity type swaps the metric list (`race_entries` vs `race_count`).
+
+**Defaults**
 
 - RQ1: all eras
 - RQ2/RQ3: 2024 Abu Dhabi Grand Prix; four classified-finish highlights
-- RQ4: all circuits (n = 1 visible); colour = median first pit lap
-- RQ5: Hamilton / Alonso / Verstappen; metric = DNF rate (a demo selection, not a ranking)
+- RQ4: all 35 circuits (n = 1 visible); colour = median first-pit lap
+- RQ5: Alonso / Hamilton / Verstappen; metric = DNF rate (a **demonstration**, not a ranking)
 
-### Key limitations
+**UI**
 
-- RQ1 is classified-only
-- Lap and pit views are 2011–2024, one race at a time
-- Missing laps are not interpolated
-- Pit count is row count; interruption stops are excluded from duration averages
-- Relationships are associational, not causal
-- Raw points are not compared across eras
-- No tyre or weather claims
+- Forced light theme so macOS dark mode does not grey out markdown
+- Centered page, filter banner, notes under charts
+- Charts keep most of the height; no decorative KPI theatre
 
 ---
 
-## Technology
+## Visual encoding (how to read the charts)
 
-- Python 3.9
-- Pandas, NumPy
-- Jupyter / Notebook (exploration)
-- Panel, HoloViews, hvPlot, Bokeh, GeoViews
-- Matplotlib (exploratory plots)
-- pytest
-
-See `requirements.txt` for pinned versions.
+| View | Position | Colour | Size | Caution |
+|---|---|---|---|---|
+| RQ1 scatter | Grid → finish; P1 at top; dashed `grid = finish` | Green = gained places, red = lost (RdYlGn) | Fixed; alpha 0.45 | Classified finishes only; jitter is display-only |
+| RQ1 boxes | Finish or place-change by band | Neutral | — | Overlap matters more than means |
+| RQ2 trajectory | Lap → position (P1 at top) | ≤6 highlights; field grey | — | Missing laps are **not** interpolated |
+| RQ3 timeline | Driver × pit lap | Constructor / category | Constant (not raw interruption duration) | Count = number of pit rows |
+| RQ3 count vs finish | Finish by stop category | — | — | Association, not “two stops cause a better result” |
+| RQ4 map | Longitude, latitude | Median first-pit lap (Viridis) | √ race count | Location is not a cause; OSM basemap, not Carto |
+| RQ4 comparison | Metric → circuit | Race count | Marker ~ n | Sort is analytical, not “best circuit” |
+| RQ5 lines | Year → selected metric | One colour per name (≤6) | — | `total_points` is blocked |
+| RQ5 heatmap | Era × metric | **Within-metric** min–max | — | Average finish rises as fields grew; use the denominator table |
 
 ---
 
-## Current project status
+## Testing
 
-| Phase | Status |
+```bash
+source .venv/bin/activate
+pytest
+```
+
+| File | Checks |
 |---|---|
-| 1 Dataset inspection | Complete |
-| 2 Environment and project structure | Complete |
-| 3 Data cleaning | Complete |
-| 4 Feature engineering | Complete |
-| 5 Exploratory analysis | Complete |
-| 6 Visualization prototypes | Complete |
-| 7 Dashboard architecture | **Complete** |
-| 8 Interactivity and linked views | Not started |
-| 9 Testing and optimization | Not started |
-| 10 Documentation and presentation | Not started |
+| `tests/test_data.py` | Raw files, columns, `\N` → NA, expected row counts |
+| `tests/test_cleaning.py` | Windows, flags, no silent drops |
+| `tests/test_transformations.py` | Analytical grains and derived fields |
+| `tests/test_analysis.py` | Analysis helpers |
+| `tests/test_visualization_prep.py` | Caps, filters, rejected metrics |
+| `tests/test_visualizations.py` | `create_*` objects, invert-Y, 6-series cap |
+| `tests/test_dashboard.py` | Defaults, race linking, empty selection, no CSV reload inside builders |
 
-Exploratory visualization notes are in `data/processed/VISUALIZATION_DECISIONS.md`. They are not final analytical findings.
+`python main.py` and some pytest fixtures **rewrite processed CSVs** from `data/raw/`. They do not touch `data/raw/`.
+
+If `dataset/` was removed, `test_original_dataset_folder_still_exists` fails. The dashboard does not need that folder.
 
 ---
 
@@ -251,38 +372,106 @@ Exploratory visualization notes are in `data/processed/VISUALIZATION_DECISIONS.m
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-python main.py
+python main.py          # validate, clean, rebuild analytical tables
 pytest
+panel serve dashboard.py --show
 ```
 
-On this machine the existing `.venv` is reused.
+Alternative app entry (same UI):
 
-Jupyter:
+```bash
+python -m src.dashboard.app
+```
+
+Jupyter (Phase 5/6 experiments):
 
 ```bash
 source .venv/bin/activate
 jupyter notebook notebooks/04_visualization_experiments.ipynb
 ```
 
-Dashboard:
-
-```bash
-source .venv/bin/activate
-panel serve dashboard.py --show
-```
+Serve from the **repository root** so `import src` works. After code changes, stop the server (Ctrl+C) and start it again; a running `panel serve` does not always reload Python modules.
 
 ---
 
 ## Project structure
 
 ```text
-data/raw/          canonical copy of the Kaggle/Ergast CSVs (do not edit)
-data/processed/    derived analytical tables (created from Phase 3 onward)
-dataset/           original download; kept untouched
-notebooks/         inspection and later EDA notebooks
-src/               Python package (load, clean, analyse, visualise, dashboard)
-tests/             pytest checks
-assets/            images and styles for later dashboard work
+f1-project/
+├── dashboard.py                 Panel serve entry
+├── main.py                      validate → clean → feature tables
+├── requirements.txt
+├── README.md
+├── data/
+│   ├── raw/                     Ergast CSVs used by code (do not edit)
+│   └── processed/               *_clean.csv + analytical tables
+│       ├── DATA_DICTIONARY.md
+│       └── VISUALIZATION_DECISIONS.md
+├── notebooks/
+│   ├── 01_data_exploration.ipynb
+│   ├── 02_data_cleaning.ipynb
+│   ├── 03_feature_engineering.ipynb
+│   └── 04_visualization_experiments.ipynb
+├── src/
+│   ├── config.py                paths and window constants
+│   ├── data/                    load, validate, clean, transform
+│   ├── analysis/                helpers used by features
+│   ├── visualizations/          Phase 6 create_* (no Panel widgets)
+│   └── dashboard/               Phase 7 Panel app
+├── tests/
+└── assets/
 ```
 
-Paths are resolved from the repository root in `src/config.py`. Do not hardcode machine-specific absolute paths.
+---
+
+## Limitations (keep these in the defense)
+
+- **RQ1 is classified-only.** Retirements are not on that scatter.
+- **Lap and pit views are 2011–2024** and one race at a time.
+- **Missing laps are not interpolated** (for example the 2021 Belgian Grand Prix is almost empty).
+- **Pit count is the number of pit-stop rows**, not the printed stop number.
+- Stops longer than 180s are treated as **likely race interruptions** in the duration histogram only.
+- **`no_stop` classified finishes are rare** (23 of 405 in the modern window).
+- Circuit n = 1 stays visible; medians with n = 2 (Algarve) are fragile — hover the sample-size note.
+- **Raw championship points are not compared across eras** (season maximums range from 57 to 530).
+- Average classified finish **worsens as fields grow**; that is a denominator issue, not a skill ranking.
+- Map tiles need a network. The basemap is **OpenStreetMap** (Carto’s free tiles watermark “API key required”).
+- Relationships are **associational**. No tyre or weather claims.
+
+---
+
+## Explicit non-claims
+
+Do not read the dashboard as evidence that:
+
+- pit-stop count **causes** finishing position
+- starting grid **alone determines** the result
+- a circuit **causes** a strategy
+- one driver or constructor is historically **best**
+- 1950s points and 2020s points are the same quantity
+
+---
+
+## Further documentation
+
+| File | Use |
+|---|---|
+| `data/processed/DATA_DICTIONARY.md` | Grain, columns, windows, row counts |
+| `data/processed/VISUALIZATION_DECISIONS.md` | KEEP / REJECT encodings and dashboard architecture |
+| `PROJECT_GUIDE.md` | Oral-defense walkthrough |
+| `PROJECT_PRESENTATION_HANDOFF.md` | Presentation notes |
+
+---
+
+## Status
+
+| Phase | What | Status |
+|---|---|---|
+| 1 | Dataset inspection | Complete |
+| 2 | Environment and structure | Complete |
+| 3 | Cleaning and validation | Complete |
+| 4 | Feature engineering | Complete |
+| 5 | Exploratory visualization | Complete |
+| 6 | Reusable chart functions | Complete |
+| 7 | Panel dashboard (linked views, light UI) | **Complete** |
+| 8 | Slides / video / final report | Not started |

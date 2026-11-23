@@ -21,6 +21,7 @@ from src.visualizations.prep import (
 from src.visualizations.style import (
     PLOT_HEIGHT,
     PLOT_WIDTH,
+    apply_interactive,
     apply_invert_yaxis,
     base_opts,
     count_note,
@@ -64,11 +65,13 @@ def create_pit_timing_distribution(
         height=height,
     )
     pop_invert_flag(opts)
-    return plotted.hvplot.box(
-        y=y,
-        by="pit_count_category",
-        hover_cols=[y],
-        **opts,
+    return apply_interactive(
+        plotted.hvplot.box(
+            y=y,
+            by="pit_count_category",
+            hover_cols=[y],
+            **opts,
+        )
     )
 
 
@@ -102,14 +105,16 @@ def create_pit_count_vs_finish(
         invert_yaxis=invert_yaxis,
     )
     invert = pop_invert_flag(opts)
-    return apply_invert_yaxis(
-        plotted.hvplot.box(
-            y="classified_finish_position",
-            by="pit_count_category",
-            hover_cols=["classified_finish_position"],
-            **opts,
-        ),
-        invert,
+    return apply_interactive(
+        apply_invert_yaxis(
+            plotted.hvplot.box(
+                y="classified_finish_position",
+                by="pit_count_category",
+                hover_cols=["classified_finish_position"],
+                **opts,
+            ),
+            invert,
+        )
     )
 
 
@@ -148,11 +153,13 @@ def create_pit_duration_distribution(
         height=height,
     )
     pop_invert_flag(opts)
-    hist = normal.hvplot.hist(
-        y="analysis_pit_duration_seconds",
-        bins=40,
-        hover_cols=hover,
-        **opts,
+    hist = apply_interactive(
+        normal.hvplot.hist(
+            y="analysis_pit_duration_seconds",
+            bins=40,
+            hover_cols=hover,
+            **opts,
+        )
     )
     if n_abn == 0:
         return hist

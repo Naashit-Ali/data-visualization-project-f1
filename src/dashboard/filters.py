@@ -146,6 +146,7 @@ def build_filters(tables: dict, state: ExplorerState) -> dict[str, Any]:
         name="Era",
         options=list(state.param.era.objects),
         value=state.era,
+        width=220,
     )
     group_by = pn.widgets.RadioBoxGroup(
         name="Position-change grouping",
@@ -157,6 +158,7 @@ def build_filters(tables: dict, state: ExplorerState) -> dict[str, Any]:
         name="Grand Prix",
         options=list(races.keys()),
         value=default_label,
+        width=360,
     )
     driver_map = drivers_in_race(tables["driver_race_summary"], state.race_id)
     inverse_drivers = {v: k for k, v in driver_map.items()}
@@ -184,6 +186,7 @@ def build_filters(tables: dict, state: ExplorerState) -> dict[str, Any]:
         name="Circuit comparison metric",
         options=list(CIRCUIT_COMPARISON_METRICS),
         value=state.circuit_metric,
+        width=280,
     )
     min_n = pn.widgets.Checkbox(
         name="Only circuits with 5 or more races (off by default)",
@@ -206,6 +209,7 @@ def build_filters(tables: dict, state: ExplorerState) -> dict[str, Any]:
         value=state.historical_metric
         if state.historical_metric in hist_metrics
         else hist_metrics[0],
+        width=260,
     )
     if state.entity_type == "driver":
         entity_map = entity_option_map(
@@ -354,9 +358,11 @@ def build_filters(tables: dict, state: ExplorerState) -> dict[str, Any]:
     def reset_race():
         race.value = default_label
 
-    reset_rq1_btn = pn.widgets.Button(name="Reset era", button_type="default")
+    reset_rq1_btn = pn.widgets.Button(name="Reset era", button_type="light", width=140)
     reset_rq1_btn.on_click(lambda *_: reset_rq1())
-    reset_race_btn = pn.widgets.Button(name="Reset to default race", button_type="default")
+    reset_race_btn = pn.widgets.Button(
+        name="Reset to default race", button_type="light", width=200
+    )
     reset_race_btn.on_click(lambda *_: reset_race())
 
     return {

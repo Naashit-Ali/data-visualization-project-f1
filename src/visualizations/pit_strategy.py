@@ -21,6 +21,7 @@ from src.visualizations.style import (
     PLOT_WIDTH_WIDE,
     PIT_MARKER_SIZE,
     PIT_OVERLAY_SIZE,
+    apply_interactive,
     base_opts,
     pop_invert_flag,
 )
@@ -61,13 +62,23 @@ def create_pit_timeline(
         legend="right",
     )
     pop_invert_flag(opts)
-    return pit_df.hvplot.scatter(
+    plot = pit_df.hvplot.scatter(
         x="lap",
         y="driver_name",
         size=PIT_MARKER_SIZE,
         hover_cols=hover,
         **color_kw,
         **opts,
+    )
+    return apply_interactive(plot).opts(
+        hover_tooltips=[
+            ("Driver", "@driver_name"),
+            ("Constructor", "@constructor_name"),
+            ("Lap", "@lap"),
+            ("Stop", "@pit_stop_seq"),
+            ("Duration (s)", "@pit_duration_seconds"),
+            ("Category", "@pit_duration_category"),
+        ]
     )
 
 
@@ -104,6 +115,7 @@ def create_pit_overlay_marks(
         size=PIT_OVERLAY_SIZE,
         hover_cols=hover,
         legend=False,
+        tools=["hover"],
         **color_kw,
     )
 

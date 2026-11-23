@@ -1,0 +1,8 @@
+.venv
+dataset
+data/raw
+notebooks
+tests
+**/__pycache__
+*.pptx
+*.pdf

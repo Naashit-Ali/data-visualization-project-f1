@@ -28,6 +28,7 @@ from src.visualizations.style import (
     MUTED_LINE_WIDTH,
     PLOT_HEIGHT,
     PLOT_WIDTH_WIDE,
+    apply_interactive,
     apply_invert_yaxis,
     base_opts,
     pop_invert_flag,
@@ -90,6 +91,7 @@ def create_race_trajectory(
     )
     invert = pop_invert_flag(shared)
     # All recorded laps only — no rows are synthesized for missing laps.
+    # Grey field is not hoverable so the tooltip stays on the selected drivers.
     field = apply_invert_yaxis(
         race_df.hvplot.line(
             x="lap",
@@ -97,7 +99,7 @@ def create_race_trajectory(
             by="driver_name",
             color=MUTED_LINE,
             line_width=MUTED_LINE_WIDTH,
-            hover_cols=hover,
+            hover=False,
             **{**shared, "legend": False},
         ),
         invert,
@@ -107,26 +109,39 @@ def create_race_trajectory(
         selected = race_df.loc[race_df["driverId"].isin(highlight)]
         if not selected.empty:
             fg_opts = dict(shared)
+            cycle = hv.Cycle(list(HIGHLIGHT_PALETTE))
             emphasized = apply_invert_yaxis(
                 selected.hvplot.line(
                     x="lap",
                     y=y,
                     by="driver_name",
-                    color=hv.Cycle(list(HIGHLIGHT_PALETTE)),
+                    color=cycle,
                     line_width=HIGHLIGHT_LINE_WIDTH,
-                    hover_cols=hover,
+                    hover=False,
                     **fg_opts,
                 ),
                 invert,
             )
-            plot = field * emphasized
+            points = apply_invert_yaxis(
+                selected.hvplot.scatter(
+                    x="lap",
+                    y=y,
+                    by="driver_name",
+                    color=hv.Cycle(list(HIGHLIGHT_PALETTE)),
+                    size=8,
+                    hover_cols=hover,
+                    legend=False,
+                ),
+                invert,
+            )
+            plot = field * emphasized * points
     if y == "position_change_from_grid":
-        plot = plot * hv.HLine(0).opts(color="grey", line_dash="dotted", line_width=1)
+        plot = plot * hv.HLine(0).opts(color="grey", line_dash="dotted", line_width=1, tools=[])
     if pit_overlay_df is not None and not pit_overlay_df.empty:
         from src.visualizations.pit_strategy import create_pit_overlay_marks
 
         plot = plot * create_pit_overlay_marks(pit_overlay_df, y=y)
-    return plot
+    return apply_interactive(plot)
 
 
 def race_trajectory_plot(*args, **kwargs):

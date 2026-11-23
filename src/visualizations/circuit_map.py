@@ -26,6 +26,7 @@ from src.visualizations.style import (
     MAP_WIDTH,
     PLOT_HEIGHT_TALL,
     PLOT_WIDTH,
+    apply_interactive,
     base_opts,
     pop_invert_flag,
 )
@@ -89,8 +90,18 @@ def create_circuit_map(
         width=width,
         height=height,
         title=heading,
+        hover_tooltips=[
+            ("Circuit", "@circuit_name"),
+            ("Country", "@country_normalized"),
+            ("Races", "@race_count"),
+            ("Driver-races", "@driver_race_count"),
+            ("Avg stops", "@average_pit_stops_per_driver"),
+            ("Median first pit lap", "@median_first_pit_lap"),
+        ],
     )
-    return gvts.CartoLight() * points
+    # OSM tiles are public. CartoLight now watermarks "API KEY REQUIRED".
+    tiles = gvts.OSM().opts(default_tools=[], tools=["wheel_zoom", "pan", "reset"])
+    return apply_interactive(tiles * points)
 
 
 def create_circuit_comparison(
@@ -122,14 +133,16 @@ def create_circuit_comparison(
         colorbar=True,
     )
     pop_invert_flag(opts)
-    return ordered.hvplot.scatter(
-        x=metric,
-        y="circuit_name",
-        s="marker_size",
-        c="race_count",
-        cmap="Blues",
-        hover_cols=hover,
-        **opts,
+    return apply_interactive(
+        ordered.hvplot.scatter(
+            x=metric,
+            y="circuit_name",
+            s="marker_size",
+            c="race_count",
+            cmap="Blues",
+            hover_cols=hover,
+            **opts,
+        )
     )
 
 

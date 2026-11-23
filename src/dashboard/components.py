@@ -47,8 +47,22 @@ def _era_arg(era: Optional[str]) -> Optional[str]:
     return era
 
 
+def _holoviews_pane(obj, *, min_height: int = 460):
+    import panel as pn
+
+    return pn.pane.HoloViews(
+        obj,
+        backend="bokeh",
+        sizing_mode="stretch_width",
+        min_height=min_height,
+        linked_axes=False,
+        widget_location="bottom",
+    )
+
+
 def render_view(builder: Callable):
     """Return a Panel pane, or a readable message instead of a traceback."""
+    import holoviews as hv
     import panel as pn
 
     try:
@@ -64,7 +78,11 @@ def render_view(builder: Callable):
         return pn.pane.Alert("Nothing to display for the current filters.", alert_type="info")
     if hasattr(obj, "servable") and obj.__class__.__module__.startswith("panel"):
         return obj
-    return pn.pane.HoloViews(obj, sizing_mode="stretch_width", min_height=400, linked_axes=False)
+    # Stack Layout children (heatmap + table) as separate panes so neither is crushed.
+    if isinstance(obj, hv.Layout):
+        panes = [_holoviews_pane(child, min_height=360) for child in obj]
+        return pn.Column(*panes, sizing_mode="stretch_width")
+    return _holoviews_pane(obj)
 
 
 def build_summary_cards(tables: dict):
@@ -73,21 +91,30 @@ def build_summary_cards(tables: dict):
 
     races = tables["driver_race_summary"]["raceId"].nunique()
     historical = tables["grid_finish_analysis"]
-    return pn.Row(
-        pn.pane.Markdown(
-            f"**{len(historical):,}** classified grid-to-finish results  \n"
-            f"**{races}** modern Grands Prix with strategy tables  \n"
-            f"**{tables['circuit_strategy_summary'].shape[0]}** circuits in the 2011–2024 window"
+    chips = [
+        (f"{len(historical):,}", "classified grid-to-finish results"),
+        (f"{races}", "modern Grands Prix with strategy tables"),
+        (
+            f"{tables['circuit_strategy_summary'].shape[0]}",
+            "circuits in the 2011–2024 window",
         ),
-        sizing_mode="stretch_width",
-    )
+    ]
+    panes = [
+        pn.pane.HTML(
+            f'<div class="stat-chip"><div class="stat-value">{value}</div>'
+            f'<div class="stat-label">{label}</div></div>',
+            sizing_mode="stretch_width",
+        )
+        for value, label in chips
+    ]
+    return pn.Row(*panes, sizing_mode="stretch_width", css_classes=["stat-row"])
 
 
 def build_rq1_scatter(grid_finish: pd.DataFrame, era: str = ALL_ERAS_LABEL):
     prepared = prepare_grid_finish_scatter(
         grid_finish, era=_era_arg(era), max_points=None
     )
-    return create_grid_finish_plot(prepared)
+    return create_grid_finish_plot(prepared, color_by_change=True)
 
 
 def build_rq1_position_change(
@@ -201,10 +228,16 @@ def build_rq5_era(driver_season: pd.DataFrame):
 
 def rq1_notes() -> str:
     return (
-        f"**Classified finishes only.** Retirements and non-classified results "
-        f"are not in this scatter. {GRID_BAND_NOTES} Positive position change "
-        "means places gained (grid − finish). This is an association, not a "
-        "claim that grid position determines the result."
+        "**How to read the scatter.** Each dot is one classified result "
+        "(one driver in one Grand Prix). Hover a dot for the driver, race, "
+        "grid, and finish. Use the toolbar or scroll wheel to zoom; Reset "
+        "returns to the full view. P1 is at the top. The dashed line is "
+        "`grid = finish`. Green dots gained places; red dots lost places. "
+        "Dots are jittered slightly so stacked results can be hovered — the "
+        "tooltip still shows the true grid and finish. "
+        f"**Classified finishes only.** Retirements are not in this scatter. "
+        f"{GRID_BAND_NOTES} This is an association, not a claim that grid "
+        "position determines the result."
     )
 
 
@@ -242,6 +275,8 @@ def rq5_notes() -> str:
         "At most six series are drawn. Raw championship points are not compared "
         "across eras (scoring systems changed). Average classified finish shifts "
         "with field size — later decades have more cars classified. DNF rate is "
-        "entries-weighted (`dnf_count / result_records`). The default names are "
+        "entries-weighted (`dnf_count / result_records`). Era heatmap colour is "
+        "scaled within each metric, so DNF rate and average finish are not on "
+        "one colour scale. Hover a cell for the raw value. The default names are "
         "a demonstration selection, not a historical ranking."
     )

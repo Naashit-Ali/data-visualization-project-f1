@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="ur-Latn">
+<head>
+<meta charset="utf-8">
+<title>F1 Project — Data Cleaning, PyViz Charts aur Improvements (Roman Urdu)</title>
+<style>
+  @page { size: A4; margin: 15mm 14mm; }
+  :root { --red:#c8102e; --ink:#1d1d1f; --muted:#5a5a60; --line:#e3ddd2; --cream:#faf7f1; --soft:#fdecee; --green:#e8f4ea; }
+  * { box-sizing: border-box; }
+  body { font-family: "Helvetica Neue", Arial, sans-serif; color: var(--ink); line-height: 1.55; font-size: 10.8pt; margin: 0; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 26px 22px 60px; }
+  h1 { font-size: 22pt; margin: 0 0 4px; } h1 span { color: var(--red); }
+  .sub { color: var(--muted); margin: 0 0 16px; }
+  h2 { font-size: 15.5pt; border-bottom: 3px solid var(--red); padding-bottom: 4px; margin: 30px 0 10px; page-break-after: avoid; }
+  h3 { font-size: 12pt; margin: 16px 0 6px; page-break-after: avoid; }
+  p { margin: 6px 0; } ul, ol { margin: 4px 0 8px 20px; padding: 0; } li { margin: 3px 0; }
+  .card { border: 1px solid var(--line); border-left: 5px solid var(--red); background: var(--cream); border-radius: 6px; padding: 10px 15px; margin: 10px 0; page-break-inside: avoid; }
+  .card h3 { margin-top: 0; }
+  .fix { border-left-color: #2e7d32; background: var(--green); }
+  .file { font-family: Menlo, Consolas, monospace; font-size: 9pt; background: var(--ink); color: #fff; border-radius: 3px; padding: 1px 6px; }
+  code { font-family: Menlo, Consolas, monospace; background: #f1ede5; padding: 0 4px; border-radius: 3px; font-size: 9pt; }
+  pre { font-family: Menlo, Consolas, monospace; background: #1d1d1f; color: #f5f2ea; font-size: 8.6pt; line-height: 1.45; padding: 10px 12px; border-radius: 6px; overflow-x: auto; white-space: pre-wrap; page-break-inside: avoid; margin: 8px 0; }
+  pre .c { color: #9fb39a; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 9.6pt; }
+  tr { page-break-inside: avoid; }
+  th, td { border: 1px solid var(--line); padding: 5px 7px; text-align: left; vertical-align: top; }
+  th { background: var(--ink); color: #fff; } tr:nth-child(even) td { background: var(--cream); }
+  .say { background: var(--soft); border-radius: 5px; padding: 8px 12px; margin-top: 8px; font-style: italic; }
+  .say::before { content: "🎤 Professor ko bolein: "; font-style: normal; font-weight: 700; }
+  .flow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0; font-size: 9.5pt; }
+  .flow b { background: var(--ink); color: #fff; padding: 4px 9px; border-radius: 4px; }
+  .flow i { color: var(--red); font-style: normal; font-weight: 700; }
+  .sev { font-size: 8.5pt; font-weight: 700; padding: 1px 6px; border-radius: 3px; color: #fff; }
+  .hi { background: var(--red); } .md { background: #e07b00; } .lo { background: #6b6b70; }
+  .break { page-break-before: always; }
+  .note { font-size: 9.3pt; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>F1 Project — <span>Code Guide</span></h1>
+<p class="sub">Roman Urdu mein: data cleaning code mein kahan hai aur kyun kiya, PyViz ki kaun si libraries aur charts use hue, aur kya kamzoriyan hain aur unhein kaise behtar karein. Sab file names aur line numbers aap ke asal code se liye gaye hain.</p>
+
+<h2>Part A — Data Cleaning: kahan aur kaise</h2>
+
+<h3>Poora pipeline ek nazar mein</h3>
+<div class="flow">
+  <b>data/raw/*.csv</b><i>→</i><b>loader.py</b><i>→</i><b>validation.py</b><i>→</i><b>cleaning.py</b><i>→</i><b>transformation.py</b><i>→</i><b>data/processed/*.csv</b><i>→</i><b>dashboard</b>
+</div>
+<p>Yeh sab <span class="file">main.py</span> se chalta hai: <code>python main.py</code>. Order: (1) raw files check, (2) load, (3) validate — agar koi integrity error ho to processed files likhi hi nahi jatin, (4) clean, (5) analytical tables banana.</p>
+<div class="say">Hamari cleaning ka sab se ahem usool: asal CSV kabhi nahi badli, aur ajeeb rows delete nahi kin — un par flag lagaya. Analysis mein kaun si row jayegi, yeh flag tay karta hai.</div>
+
+<div class="card">
+<h3>Step 1 — Missing values load karte waqt <span class="file">src/data/loader.py · line 44</span></h3>
+<p>Ergast dataset mein khali value ko <code>\N</code> likha jata hai. Agar isko na badlein to pandas poore column ko text samajh leta hai aur numbers par hisaab nahi hota.</p>
+<pre>pd.read_csv(path, na_values=ERGAST_NA_VALUES, keep_default_na=True)
+<span class="c"># config.py:  ERGAST_NA_VALUES = ["\\N"]</span></pre>
+<p>Iske ilawa <code>write_processed_table()</code> (line 69) raw folder mein likhne se inkaar kar deta hai — taake asal data ghalti se overwrite na ho.</p>
+<div class="say">Missing values ko hum ne kabhi 0 se fill nahi kiya, kyunke 0 ka matlab F1 mein kuch aur hota hai (masalan grid = 0 = pit lane start).</div>
+</div>
+
+<div class="card">
+<h3>Step 2 — Validation (data ki jaanch) <span class="file">src/data/validation.py</span></h3>
+<p>Cleaning se pehle data check hota hai. Do qism ke checks hain:</p>
+<ul>
+  <li><b>Integrity errors (rok dete hain):</b> IDs unique hain? (<code>_unique_check</code>), har foreign key ka parent mojood hai? (<code>_fk_check</code> — masalan results.raceId → races), dates parse hoti hain?, year aur date ka saal match karta hai?, latitude −90 se 90 aur longitude −180 se 180 ke beech?, lap aur position ≥ 1?</li>
+  <li><b>Informational findings (sirf report):</b> grid = 0 wali rows, missing finishing positions, shared drives, 180 second se lambe pit stops.</li>
+</ul>
+<p>Functions: <code>validate_races</code> (223), <code>validate_results</code> (257), <code>validate_lap_times</code> (296), <code>validate_pit_stops</code> (319), <code>validate_circuits</code> (364).</p>
+</div>
+
+<div class="card">
+<h3>Step 3 — Results ki cleaning <span class="file">src/data/cleaning.py · clean_results() line 131</span></h3>
+<p>Yeh sab se ahem function hai. Yeh kya karta hai:</p>
+<table>
+<tr><th>Kaam</th><th>Code</th><th>Kyun</th></tr>
+<tr><td>Grid ko integer banaya</td><td><code>original_grid = grid.astype("int64")</code></td><td>Type conversion</td></tr>
+<tr><td>Classified finish banaya</td><td><code>_classified_finish_position()</code> (line 48)</td><td><code>position</code> use kiya, <code>positionOrder</code> nahi (woh retire hone walon ko bhi number deta hai). 2005 Australian GP ki 2 rows mein position khali thi lekin positionText mein number tha — wahan se fill kiya.</td></tr>
+<tr><td>Finish status category</td><td><code>_finish_status_category()</code> (line 59)</td><td>positionText ke codes ko naam diye: R = retired, D = disqualified, W = withdrew, N = not classified…</td></tr>
+<tr><td>Flags</td><td><code>is_dnf, is_dsq, is_did_not_start, is_classified_finish</code></td><td>Baad mein DNF rate waghaira ke liye</td></tr>
+<tr><td>Grid start type</td><td><code>grid_start_type</code></td><td>grid = 0 ko do hisson mein baanta: race shuru ki to "pit_lane_or_zero_start", warna "non_starter_or_unclassified"</td></tr>
+<tr><td>Shared drives</td><td><code>is_shared_drive</code></td><td>1950–1978 mein kabhi do driver ek gaari share karte the, to ek driver ki ek race mein do rows hoti thin. Rakhi gayin, sirf RQ1 se bahar.</td></tr>
+<tr><td>RQ1 ke liye filter flag</td><td><code>is_valid_for_grid_finish_analysis</code></td><td>Classified + grid ≥ 1 + shared drive nahi</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h3>Step 4 — Pit stops ki cleaning <span class="file">cleaning.py · classify_pit_duration() 199, clean_pit_stops() 222</span></h3>
+<ul>
+  <li>Milliseconds ko seconds mein badla.</li>
+  <li>Duration categories (config.py mein thresholds): ≤ 60s = <code>normal_service</code>, 60–180s = <code>unusually_long</code>, &gt; 180s = <code>likely_race_interruption</code> (red flag ke dauran gaari pit lane mein ruki rehti hai — kuch stops 5–51 minute ke hain).</li>
+  <li>Sirf normal stops <code>analysis_pit_duration_seconds</code> mein jate hain; baaqi rows table mein rehti hain.</li>
+  <li><b>Pit count rows gin kar:</b> <code>cumcount()</code> se apna sequence banaya, kyunke 2024 Monaco mein stop numbers 15, 42, 48, 51… the — ghalat. Jahan Ergast ka number hamare sequence se match na kare, <code>is_anomalous_stop_number</code> flag.</li>
+</ul>
+<pre><span class="c"># Count actual pit-stop rows. Do not use max(stop): 2024 Monaco numbers
+# (15, 42, 48, 51, 52, 57, 70) are not a reliable sequence.</span>
+out["pit_stop_seq"] = out.groupby(["raceId", "driverId"]).cumcount() + 1</pre>
+<div class="say">Lambe pit stops delete karne ke bajaye hum ne unhein category di. Woh count aur timing mein shamil hain, sirf duration histogram se alag hain — aur dashboard par alag table mein un ki tadaad dikhai hai.</div>
+</div>
+
+<div class="card">
+<h3>Step 5 — Baaqi tables <span class="file">cleaning.py</span></h3>
+<ul>
+  <li><code>clean_races()</code> (100): date ko datetime banaya, circuits ke saath join (lat/lng, country), year-window flags (historical 1950–2024, modern 2011–2024), aur coverage flags <code>has_lap_times</code>, <code>has_pit_stops</code> (2021 Belgian GP mein laps hain par pits nahi).</li>
+  <li><code>clean_circuits()</code> (66): <code>country_normalized</code> — "USA" aur "United States" ek, "UK" → "United Kingdom", "Korea" → "South Korea". Asal label bhi rakha.</li>
+  <li><code>clean_drivers()</code> (74): date of birth ko datetime, <code>display_name</code> = first + last name.</li>
+  <li><code>clean_lap_times()</code> (189): milliseconds → seconds.</li>
+  <li>Har merge mein <code>validate="many_to_one"</code> — agar join ghalti se rows double kare to code error de deta hai.</li>
+</ul>
+</div>
+
+<h3>Step 6 — Feature engineering <span class="file">src/data/transformation.py</span></h3>
+<table>
+<tr><th>Derived variable</th><th>Function / line</th><th>Matlab</th></tr>
+<tr><td><code>era</code></td><td><code>era_from_year</code> (51)</td><td>Saal → decade ("2010s")</td></tr>
+<tr><td><code>grid_group</code></td><td><code>grid_group</code> (57)</td><td>front_row 1–2, top_5 3–5, top_10 6–10, midfield 11–15, back_of_grid 16+</td></tr>
+<tr><td><code>finish_group</code></td><td><code>finish_group</code> (72)</td><td>P1, P2, P3, P4–P10, P11+</td></tr>
+<tr><td><code>pit_count_category</code></td><td><code>pit_count_category</code> (83)</td><td>no / one / two / three / four_plus stop</td></tr>
+<tr><td><code>first_pit_timing_band</code></td><td>(93)</td><td>Pehla pit race ke pehle ⅓ = early, beech = middle, aakhri ⅓ = late</td></tr>
+<tr><td><code>position_change_around_pit</code></td><td><code>build_pit_stop_analysis</code> (312)</td><td>Pit se pehle wali lap aur baad wali lap ki position ka farq</td></tr>
+<tr><td><code>dnf_rate</code></td><td><code>build_driver_season_summary</code> (611)</td><td>dnf_count ÷ result_records (entries par weighted)</td></tr>
+</table>
+<p>Aakhir mein <b>8 analytical tables</b> bante hain, har ek ka ek "grain" (ek row kis cheez ki hai). Har table ke baad <code>_assert_unique()</code> aur <code>_assert_row_count()</code> check karte hain ke join ke baad rows na barhein na ghatein.</p>
+<div class="say">Har table ka ek grain hai: masalan race_progression mein ek row = ek driver, ek lap, ek race. Har join ke baad code khud check karta hai ke rows ki tadaad nahi badli — is tarah silent ghaltiyan pakri jati hain.</div>
+
+<h3>Mumkina sawal: "Aap ne kitni rows delete kin?"</h3>
+<p><b>Jawab:</b> Cleaning mein koi row delete nahi hui. Filter sirf analysis level par hain: RQ1 mein sirf classified finishes jin ka grid ≥ 1 ho aur shared drive na ho (15,671 rows); RQ2–RQ4 mein sirf 2011–2024; duration histogram mein sirf ≤ 60s wale stops (10,854; baaqi 517 alag dikhaye). Sprint races shamil hi nahi kin kyunke hum Sunday race analyse kar rahe hain.</p>
+
+<h2 class="break">Part B — PyViz.org ki libraries aur charts</h2>
+<p>Project mein yeh libraries use huin — sab <b>PyViz.org</b> par listed hain:</p>
+<table>
+<tr><th>Library</th><th>Kya kaam</th><th>Code mein kahan</th></tr>
+<tr><td><b>Panel</b></td><td>Dashboard, tabs, widgets (Select, MultiChoice, RadioBoxGroup, Checkbox, Button), <code>@pn.depends</code> se charts ko filters se jorna</td><td><span class="file">src/dashboard/</span> (filters.py, app.py, components.py)</td></tr>
+<tr><td><b>param</b></td><td><code>ExplorerState</code> — saare filters ki shared state</td><td>filters.py</td></tr>
+<tr><td><b>HoloViews</b></td><td>Chart objects, overlays (<code>*</code>), <code>hv.Curve</code>, <code>hv.HLine</code>, <code>hv.Table</code>, <code>hv.Cycle</code></td><td><span class="file">src/visualizations/</span></td></tr>
+<tr><td><b>hvPlot</b></td><td>pandas DataFrame se seedha chart: <code>.hvplot.scatter / line / box / hist / heatmap / table</code></td><td>Sab <code>create_*</code> functions</td></tr>
+<tr><td><b>GeoViews</b></td><td>Duniya ka map — <code>gv.Points</code> + OpenStreetMap tiles</td><td>circuit_map.py</td></tr>
+<tr><td><b>Bokeh</b></td><td>Browser mein render; hover, pan, wheel zoom, box zoom, reset, save tools</td><td><code>DEFAULT_TOOLS</code> — style.py line 21</td></tr>
+<tr><td><b>colorcet</b></td><td>Colour maps</td><td>HoloViews ke zariye</td></tr>
+</table>
+
+<h3>Har chart: library aur function</h3>
+<table>
+<tr><th>Tab</th><th>Chart ka naam</th><th>Chart type</th><th>Library call</th><th>Function (file)</th></tr>
+<tr><td>RQ1</td><td>Starting Grid and Classified Finish</td><td>Scatter + diagonal line</td><td><code>hvplot.scatter</code> × <code>hv.Curve</code></td><td><code>create_grid_finish_plot</code> (grid_finish.py)</td></tr>
+<tr><td>RQ1</td><td>Position Change by grid group / decade</td><td>Box plot</td><td><code>hvplot.box</code></td><td><code>create_position_change_distribution</code></td></tr>
+<tr><td>RQ1</td><td>Finish by starting group</td><td>Box plot</td><td><code>hvplot.box</code></td><td><code>create_grid_band_finish_distribution</code></td></tr>
+<tr><td>RQ2</td><td>Race Position Trajectory</td><td>Line (bump chart) + points + pit markers</td><td><code>hvplot.line</code> × <code>hvplot.scatter</code></td><td><code>create_race_trajectory</code> (race_trajectory.py)</td></tr>
+<tr><td>RQ3</td><td>Pit-Stop Timeline</td><td>Strip / dot plot</td><td><code>hvplot.scatter</code> (y = driver)</td><td><code>create_pit_timeline</code> (pit_strategy.py)</td></tr>
+<tr><td>RQ3</td><td>Pit Timing by Stop-Count</td><td>Box plot</td><td><code>hvplot.box</code></td><td><code>create_pit_timing_distribution</code> (strategy_distribution.py)</td></tr>
+<tr><td>RQ3</td><td>Pit-Stop Count and Classified Finish</td><td>Box plot</td><td><code>hvplot.box</code></td><td><code>create_pit_count_vs_finish</code></td></tr>
+<tr><td>RQ3</td><td>Normal-Service Pit Duration</td><td>Histogram + table</td><td><code>hvplot.hist</code>, <code>hv.Table</code></td><td><code>create_pit_duration_distribution</code></td></tr>
+<tr><td>RQ4</td><td>Modern Grand Prix Circuits</td><td>Proportional symbol map</td><td><code>gv.Points</code> × <code>gvts.OSM()</code></td><td><code>create_circuit_map</code> (circuit_map.py)</td></tr>
+<tr><td>RQ4</td><td>Circuit Comparison</td><td>Cleveland dot plot</td><td><code>hvplot.scatter</code></td><td><code>create_circuit_comparison</code></td></tr>
+<tr><td>RQ5</td><td>Driver / Constructor comparison</td><td>Multi-line time series</td><td><code>hvplot.line</code> × <code>hvplot.scatter</code></td><td><code>create_historical_explorer</code> (historical.py)</td></tr>
+<tr><td>RQ5</td><td>Era summary</td><td>Heatmap</td><td><code>hvplot.heatmap</code></td><td><code>create_era_summary</code></td></tr>
+<tr><td>RQ5</td><td>Denominators</td><td>Table</td><td><code>hvplot.table</code></td><td><code>create_era_summary</code></td></tr>
+</table>
+<p><b>Requirement "sirf bar, line, pie nahi":</b> scatter, box plots, histogram, map, dot plot, heatmap aur strip plot — yani zyada tar charts bar/line/pie se bahar hain. Line chart sirf wahan hai jahan time (lap ya saal) x-axis par hai.</p>
+
+<h3>Interactivity kaise bani (Panel)</h3>
+<div class="flow"><b>Widget</b><i>→</i><b>ExplorerState (param)</b><i>→</i><b>@pn.depends</b><i>→</i><b>data ki copy filter</b><i>→</i><b>prep.py</b><i>→</i><b>create_*</b><i>→</i><b>pn.pane.HoloViews</b></div>
+<ul>
+  <li><b>Filtering:</b> Era, Grand Prix, circuit metric, 5+ races checkbox, entity type.</li>
+  <li><b>Selection:</b> MultiChoice se max 6 drivers/teams.</li>
+  <li><b>Linked views:</b> ek <code>race_id</code> RQ2 trajectory, pit overlay aur RQ3 timeline teeno ko chalata hai (<code>@pn.depends(state.param.race_id)</code> — app.py).</li>
+  <li><b>Hover, zoom, pan, reset:</b> Bokeh tools (<code>apply_interactive()</code>, style.py line 119).</li>
+  <li><b>Stability:</b> components.py khali filter par error ke bajaye <code>pn.pane.Alert</code> message dikhata hai. Data <code>lru_cache</code> se ek hi baar load hota hai (data.py).</li>
+</ul>
+<div class="say">Hum ne chart functions ko Panel se alag rakha. Har create_* function sirf DataFrame leta hai aur HoloViews object deta hai — is liye wahi chart notebook mein bhi chalta hai aur dashboard mein bhi, aur test karna aasaan hai.</div>
+
+<h2 class="break">Part C — Kamzoriyan aur behtari ke tareeqe</h2>
+<p>Yeh woh masle hain jo maine live dashboard test karte waqt dekhe, aur code parh kar un ki asal wajah dhoondi.</p>
+
+<div class="card">
+<h3><span class="sev hi">ZAROORI</span> 1. RQ2: line aur dots ke rang legend se match nahi karte</h3>
+<p><b>Masla:</b> Abu Dhabi 2024 mein winner (Norris) ki line hari hai aur dots laal, lekin legend kehta hai hara = Leclerc.</p>
+<p><b>Asal wajah</b> (<span class="file">race_trajectory.py · 96–135</span>): <code>hv.Cycle</code> rang overlay mein har <i>Curve</i> ko baari baari deta hai. Grey field ki ~20 curves pehle aati hain, is liye highlighted curves ko cycle ke 20–23 number wale rang milte hain, jabke dots (Scatter) 0 se shuru hote hain. Yani do alag ginti.</p>
+<p><b>Iske ilawa:</b> pit markers ka rang <code>#1f77b4</code> (normal_service) bhi palette ka pehla rang hai — is liye ek driver aur pit marker dono neele.</p>
+</div>
+<div class="card fix">
+<h3>Fix: har driver ko pakka rang dein</h3>
+<pre><span class="c"># race_trajectory.py — Cycle ki jagah explicit mapping</span>
+names = sorted(selected["driver_name"].unique())
+colors = dict(zip(names, HIGHLIGHT_PALETTE))
+layers = []
+for name in names:
+    d = selected[selected["driver_name"] == name]
+    layers.append(d.hvplot.line(x="lap", y=y, color=colors[name], label=name,
+                                line_width=HIGHLIGHT_LINE_WIDTH, hover=False))
+    layers.append(d.hvplot.scatter(x="lap", y=y, color=colors[name], size=8,
+                                   hover_cols=hover))
+emphasized = apply_invert_yaxis(hv.Overlay(layers), invert)
+<span class="c"># style.py — pit markers ko neutral rang/shape: black diamond</span></pre>
+</div>
+
+<div class="card">
+<h3><span class="sev hi">ZAROORI</span> 2. RQ5: lines un saalon ko jor deti hain jab data tha hi nahi</h3>
+<p><b>Masla:</b> Mercedes ki line 1955 se 2010 tak seedhi chalti hai (Mercedes 1955 ke baad F1 chhor gayi thi aur 2010 mein wapas aayi). Alonso ki line 2002 aur 2019–20 par bhi jurti hai jab woh race nahi kar raha tha. Dekhne wala samjhega ke beech mein data hai.</p>
+<p><b>Wajah</b> (<span class="file">historical.py · 128</span>): <code>hvplot.line</code> har mojood point ko jor deta hai.</p>
+</div>
+<div class="card fix">
+<h3>Fix: missing saalon ko NaN banayein — line wahan toot jayegi</h3>
+<pre>def fill_missing_years(df, name_col):
+    parts = []
+    for name, g in df.groupby(name_col):
+        years = range(int(g["race_year"].min()), int(g["race_year"].max()) + 1)
+        g = g.set_index("race_year").reindex(years)
+        g[name_col] = name
+        parts.append(g.rename_axis("race_year").reset_index())
+    return pd.concat(parts)
+
+season_df = fill_missing_years(season_df, spec["name"])   <span class="c"># line chart se pehle</span></pre>
+<p>Isi file mein rang wala masla bhi ho sakta hai (lines aur dots alag <code>hv.Cycle</code>) — wahi explicit mapping wala fix lagayein.</p>
+</div>
+
+<div class="card">
+<h3><span class="sev md">AHEM</span> 3. Mouse scroll page ke bajaye chart ko zoom karta hai</h3>
+<p><b>Masla:</b> RQ3 par page scroll karte hue pit timeline zoom out ho gayi aur driver names ek doosre par chadh gaye. Demo ke dauran yeh zaroor hoga.</p>
+<p><b>Wajah:</b> <code>DEFAULT_TOOLS</code> mein <code>wheel_zoom</code> hai aur Bokeh usay by default active rakhta hai.</p>
+<pre><span class="c"># style.py · apply_interactive()</span>
+return plot.opts(tools=list(DEFAULT_TOOLS), toolbar="right",
+                 active_tools=["pan"])      <span class="c"># wheel zoom toolbar se on hoga</span></pre>
+</div>
+
+<div class="card">
+<h3><span class="sev md">AHEM</span> 4. Axes namumkin values tak jate hain</h3>
+<p>RQ1 mein grid −5 aur finish −10 tak; RQ2 mein lap −20 aur position −15 tak. Chart ki aadhi jagah khali. Pit timeline mein bhi drivers neeche dabe hue hain aur upar bari khali jagah.</p>
+<pre><span class="c"># grid_finish.py</span>
+scatter.opts(xlim=(0.5, df["original_grid"].max() + 0.5),
+             ylim=(df["classified_finish_position"].max() + 0.5, 0.5))
+<span class="c"># race_trajectory.py</span>
+plot.opts(xlim=(1, race_df["lap"].max()), ylim=(race_df["position"].max() + 0.5, 0.5))
+<span class="c"># pit_strategy.py — height ko drivers ki tadaad se jorein</span>
+height = max(300, 22 * pit_df["driver_name"].nunique())</pre>
+</div>
+
+<div class="card">
+<h3><span class="sev md">AHEM</span> 5. RQ4 comparison: kam races wale circuits taqreeban ghaib</h3>
+<p><code>cmap="Blues"</code> (<span class="file">circuit_map.py · 142</span>) kam values ko taqreeban safed bana deta hai — Hockenheimring ka dot safed background par nazar hi nahi aata. Yeh hamare apne usool ("n = 1 bhi nazar aaye") ke khilaf hai.</p>
+<pre>cmap="Viridis"            <span class="c"># ya: cmap=cc.blues[60:] — safed hissa kaat dein</span>
+<span class="c"># aur har dot par outline: .opts(line_color="black", line_width=0.5)</span></pre>
+</div>
+
+<div class="card">
+<h3><span class="sev lo">POLISH</span> 6. Choti cheezein</h3>
+<ul>
+  <li><b>Categories ki tarteeb:</b> RQ3 box plots mein two, three, four+, one, no — ulti seedhi. Ordered categorical lagayein:
+<pre>order = ["no_stop", "one_stop", "two_stop", "three_stop", "four_plus_stop"]
+df["pit_count_category"] = pd.Categorical(df["pit_count_category"], order, ordered=True)</pre></li>
+  <li><b>Khali box:</b> Pit timing chart mein <code>no_stop</code> ka box khali hai (jis ne pit nahi kiya us ka "pehla pit" hota hi nahi) — is category ko is chart se nikal dein.</li>
+  <li><b>Labels:</b> <code>two_stop</code>, <code>median_first_pit_lap</code> jaise code names ki jagah "2 stops", "Median first pit lap".</li>
+  <li><b>Tables:</b> pandas ka index column (<code>#</code> 0,1,2…) chhupayein.</li>
+  <li><b>Map ka rang:</b> map hamesha median first-pit lap dikhata hai, chahe dropdown mein koi aur metric chuna ho. Map ka rang bhi chune hue metric se jorna behtar linking hogi.</li>
+  <li><b>Faltu file:</b> <code>parallel_coordinates.py</code> reject hua chart hai — README mein bhi likha hai — file hata dein ya "rejected" note rakhein.</li>
+  <li><b>README:</b> Python 3.9 likha hai jabke <code>__pycache__</code> mein <code>cpython-314</code> files hain — check karein kaun sa version asal mein chal raha hai.</li>
+</ul>
+</div>
+
+<h3>Agar waqt ho to bari behtariyan (future work)</h3>
+<table>
+<tr><th>Idea</th><th>Faida</th></tr>
+<tr><td><b>Click se linking</b> — RQ1 scatter par kisi modern race ke dot par click → RQ2 mein woh race khul jaye (HoloViews <code>streams.Tap</code> / <code>Selection1D</code>)</td><td>"Linked views" ka mazboot demo</td></tr>
+<tr><td><b>Search box</b> — driver ya race ka naam likh kar dhoondna (Panel <code>AutocompleteInput</code>)</td><td>Requirement mein "searching" ka zikr hai</td></tr>
+<tr><td><b>Race picker ko saal + race mein baantna</b></td><td>286 races ki lambi list se chunna mushkil hai</td></tr>
+<tr><td><b>Retirements ko RQ1 mein alag rang/marker se</b></td><td>Abhi sirf classified finishers hain; DNF bhi kahani ka hissa hain</td></tr>
+<tr><td><b>Pit duration histogram ko circuit ke hisaab se filter</b></td><td>30s wale doosre peak ki wajah check ho sakti hai (lambi pit lanes?)</td></tr>
+<tr><td><b>Safety car laps ka data</b> (agar doosre source se mile)</td><td>Pit timing ko behtar samjhaya ja sakta hai</td></tr>
+</table>
+
+<div class="say">Hamari sab se bari limitation yeh hai ke dataset mein tyre compound, mausam aur safety car ka data nahi — is liye hum strategy ko "describe" karte hain, "explain" nahi. Agar yeh data hota to agla qadam pit timing ko safety car periods se jorna hota.</div>
+
+<p class="note" style="margin-top:24px">Line numbers aap ke project ke current code (22 Nov 2026) se liye gaye hain. Code edit karne par line numbers badal sakte hain.</p>
+</div>
+</body>
+</html>

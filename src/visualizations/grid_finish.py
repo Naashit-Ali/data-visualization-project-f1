@@ -25,7 +25,9 @@ from src.visualizations.style import (
     PLOT_HEIGHT,
     PLOT_WIDTH,
     SCATTER_ALPHA,
+    SCATTER_JITTER,
     SCATTER_SIZE,
+    apply_interactive,
     apply_invert_yaxis,
     base_opts,
     count_note,
@@ -60,40 +62,63 @@ def create_grid_finish_plot(
     opts = base_opts(
         title=heading,
         xlabel="Starting Grid Position",
-        ylabel="Classified Finishing Position",
+        ylabel="Classified Finishing Position (P1 at top)",
         width=width,
         height=height,
         invert_yaxis=invert_yaxis,
         colorbar=color_by_change,
     )
     invert = pop_invert_flag(opts)
+    # Integer grid/finish pairs stack on the same pixel. Jitter is display-only;
+    # hover still reports the true starting and finishing positions.
+    plot_df = df.copy()
+    rng = np.random.default_rng(42)
+    plot_df["grid_display"] = plot_df["original_grid"].astype(float) + rng.uniform(
+        -SCATTER_JITTER, SCATTER_JITTER, n
+    )
+    plot_df["finish_display"] = plot_df["classified_finish_position"].astype(float) + rng.uniform(
+        -SCATTER_JITTER, SCATTER_JITTER, n
+    )
     scatter_kwargs = dict(
-        x="original_grid",
-        y="classified_finish_position",
+        x="grid_display",
+        y="finish_display",
         alpha=SCATTER_ALPHA,
         size=SCATTER_SIZE,
         hover_cols=hover,
-        padding=0.03,
+        padding=0.04,
         **opts,
     )
-    if color_by_change and "position_change" in df.columns:
+    if color_by_change and "position_change" in plot_df.columns:
         scatter_kwargs.update(
             c="position_change",
             cmap=CHANGE_CMAP,
             clim=CHANGE_CLIM,
         )
-    scatter = apply_invert_yaxis(df.hvplot.scatter(**scatter_kwargs), invert)
+    scatter = apply_invert_yaxis(plot_df.hvplot.scatter(**scatter_kwargs), invert)
+    scatter = scatter.opts(
+        hover_tooltips=[
+            ("Driver", "@driver_name"),
+            ("Constructor", "@constructor_name"),
+            ("Race", "@race_name"),
+            ("Year", "@race_year"),
+            ("Grid", "@original_grid"),
+            ("Finish", "@classified_finish_position"),
+            ("Places gained", "@position_change"),
+        ]
+    )
     max_pos = int(
         max(df["original_grid"].max(), df["classified_finish_position"].max())
     )
     max_pos = max(max_pos, 1)
     diagonal = hv.Curve(
         (np.arange(1, max_pos + 1), np.arange(1, max_pos + 1)),
-        "original_grid",
-        "classified_finish_position",
+        "grid_display",
+        "finish_display",
         label="grid = finish",
-    ).opts(color="grey", line_dash="dashed", line_width=1)
-    return (scatter * diagonal).opts(legend_position="top_left")
+    ).opts(color="grey", line_dash="dashed", line_width=1.5, tools=[], default_tools=[])
+    return apply_interactive(
+        (scatter * diagonal).opts(legend_position="top_left")
+    )
 
 
 def grid_finish_scatter(*args, **kwargs):
@@ -128,11 +153,13 @@ def create_position_change_distribution(
         height=height,
     )
     pop_invert_flag(opts)
-    return df.hvplot.box(
-        y="position_change",
-        by=column,
-        hover_cols=["position_change"],
-        **opts,
+    return apply_interactive(
+        df.hvplot.box(
+            y="position_change",
+            by=column,
+            hover_cols=["position_change"],
+            **opts,
+        )
     )
 
 
@@ -160,12 +187,14 @@ def create_grid_band_finish_distribution(
         invert_yaxis=invert_yaxis,
     )
     invert = pop_invert_flag(opts)
-    return apply_invert_yaxis(
-        df.hvplot.box(
-            y="classified_finish_position",
-            by="grid_group",
-            hover_cols=["classified_finish_position"],
-            **opts,
-        ),
-        invert,
+    return apply_interactive(
+        apply_invert_yaxis(
+            df.hvplot.box(
+                y="classified_finish_position",
+                by="grid_group",
+                hover_cols=["classified_finish_position"],
+                **opts,
+            ),
+            invert,
+        )
     )
