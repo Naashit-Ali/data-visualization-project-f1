@@ -148,7 +148,14 @@ def create_historical_explorer(
         ),
         invert_axis,
     )
-    return apply_interactive(lines * points)
+    return apply_interactive(lines * points).opts(
+        show_grid=True,
+        gridstyle={
+            "grid_line_color": "#d6d3d1",
+            "grid_line_alpha": 0.85,
+            "grid_line_width": 1,
+        },
+    )
 
 
 def create_era_summary(

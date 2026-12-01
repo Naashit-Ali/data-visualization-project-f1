@@ -46,8 +46,6 @@ CHANGE_CLIM = (-12, 12)
 
 SCATTER_ALPHA = 0.45
 SCATTER_SIZE = 7
-# Display-only jitter so integer grid/finish pairs do not stack on one pixel.
-SCATTER_JITTER = 0.22
 PIT_MARKER_SIZE = 10
 PIT_OVERLAY_SIZE = 80
 CIRCUIT_SIZE_MIN = 10

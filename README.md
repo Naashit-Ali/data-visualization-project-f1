@@ -131,7 +131,7 @@ Python **3.9**, packages pinned in `requirements.txt`.
 | Library | Version | Role |
 |---|---|---|
 | **pandas** | 2.3.3 | Load CSVs, joins, group-bys, analytical tables |
-| **numpy** | 2.0.2 | Numeric flags, marker sizes, jitter, weighted means |
+| **numpy** | 2.0.2 | Numeric flags, marker sizes, weighted means |
 | **pytest** | 8.4.2 | Grain, windows, caps, dashboard construction |
 
 ### Exploration
@@ -268,7 +268,7 @@ HoloViews / hvPlot / GeoViews builders that take a **prepared DataFrame** and ex
 
 | Function | Chart | Encoding |
 |---|---|---|
-| `create_grid_finish_plot` | scatter | x = grid, y = classified finish (P1 on top); optional colour by place change; display-only jitter so stacked integers can be hovered |
+| `create_grid_finish_plot` | scatter | x = grid, y = classified finish (P1 on top); optional colour by place change; true integer positions (stacked pairs share a pixel; alpha shows density) |
 | `create_position_change_distribution` | box | `position_change` by grid band or era |
 | `create_grid_band_finish_distribution` | box | finish by starting group; inverted Y |
 | `create_race_trajectory` | line + points | one race; grey field + ≤6 highlights; Y = position or places from grid; optional pit marks |
@@ -331,7 +331,7 @@ widget  →  ExplorerState  →  filter a copy  →  prep  →  create_*  →  H
 
 | View | Position | Colour | Size | Caution |
 |---|---|---|---|---|
-| RQ1 scatter | Grid → finish; P1 at top; dashed `grid = finish` | Green = gained places, red = lost (RdYlGn) | Fixed; alpha 0.45 | Classified finishes only; jitter is display-only |
+| RQ1 scatter | Grid → finish; P1 at top; dashed `grid = finish` | Green = gained places, red = lost (RdYlGn) | Fixed; alpha 0.45 | Classified finishes only; same integer pairs stack |
 | RQ1 boxes | Finish or place-change by band | Neutral | — | Overlap matters more than means |
 | RQ2 trajectory | Lap → position (P1 at top) | ≤6 highlights; field grey | — | Missing laps are **not** interpolated |
 | RQ3 timeline | Driver × pit lap | Constructor / category | Constant (not raw interruption duration) | Count = number of pit rows |

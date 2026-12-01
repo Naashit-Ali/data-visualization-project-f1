@@ -25,7 +25,6 @@ from src.visualizations.style import (
     PLOT_HEIGHT,
     PLOT_WIDTH,
     SCATTER_ALPHA,
-    SCATTER_JITTER,
     SCATTER_SIZE,
     apply_interactive,
     apply_invert_yaxis,
@@ -33,6 +32,19 @@ from src.visualizations.style import (
     count_note,
     pop_invert_flag,
 )
+
+
+def _integer_position_ticks(plot, _element):
+    """Keep axis ticks on whole grid/finish slots when the user zooms."""
+    from bokeh.models import PrintfTickFormatter, SingleIntervalTicker
+
+    fig = plot.state
+    ticker = SingleIntervalTicker(interval=1, num_minor_ticks=0)
+    formatter = PrintfTickFormatter(format="%d")
+    fig.xaxis.ticker = ticker
+    fig.yaxis.ticker = ticker
+    fig.xaxis.formatter = formatter
+    fig.yaxis.formatter = formatter
 
 
 def create_grid_finish_plot(
@@ -69,32 +81,24 @@ def create_grid_finish_plot(
         colorbar=color_by_change,
     )
     invert = pop_invert_flag(opts)
-    # Integer grid/finish pairs stack on the same pixel. Jitter is display-only;
-    # hover still reports the true starting and finishing positions.
-    plot_df = df.copy()
-    rng = np.random.default_rng(42)
-    plot_df["grid_display"] = plot_df["original_grid"].astype(float) + rng.uniform(
-        -SCATTER_JITTER, SCATTER_JITTER, n
-    )
-    plot_df["finish_display"] = plot_df["classified_finish_position"].astype(float) + rng.uniform(
-        -SCATTER_JITTER, SCATTER_JITTER, n
-    )
+    # Plot the true integer grid and finish. Same (grid, finish) pairs share a
+    # pixel; transparency shows how many results sit there.
     scatter_kwargs = dict(
-        x="grid_display",
-        y="finish_display",
+        x="original_grid",
+        y="classified_finish_position",
         alpha=SCATTER_ALPHA,
         size=SCATTER_SIZE,
         hover_cols=hover,
         padding=0.04,
         **opts,
     )
-    if color_by_change and "position_change" in plot_df.columns:
+    if color_by_change and "position_change" in df.columns:
         scatter_kwargs.update(
             c="position_change",
             cmap=CHANGE_CMAP,
             clim=CHANGE_CLIM,
         )
-    scatter = apply_invert_yaxis(plot_df.hvplot.scatter(**scatter_kwargs), invert)
+    scatter = apply_invert_yaxis(df.hvplot.scatter(**scatter_kwargs), invert)
     scatter = scatter.opts(
         hover_tooltips=[
             ("Driver", "@driver_name"),
@@ -112,12 +116,15 @@ def create_grid_finish_plot(
     max_pos = max(max_pos, 1)
     diagonal = hv.Curve(
         (np.arange(1, max_pos + 1), np.arange(1, max_pos + 1)),
-        "grid_display",
-        "finish_display",
+        "original_grid",
+        "classified_finish_position",
         label="grid = finish",
     ).opts(color="grey", line_dash="dashed", line_width=1.5, tools=[], default_tools=[])
     return apply_interactive(
-        (scatter * diagonal).opts(legend_position="top_left")
+        (scatter * diagonal).opts(
+            legend_position="top_left",
+            hooks=[_integer_position_ticks],
+        )
     )
 
 

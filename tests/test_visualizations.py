@@ -82,9 +82,13 @@ def test_grid_finish_requires_columns_and_keeps_point_count(analytical_tables):
     assert len(scatters[0].data) == len(grid)
     pd.testing.assert_frame_equal(grid, before)
     plotted = scatters[0].data
-    assert "grid_display" in plotted.columns
     assert "original_grid" in plotted.columns
-    assert not plotted["grid_display"].equals(plotted["original_grid"].astype(float))
+    assert "classified_finish_position" in plotted.columns
+    pd.testing.assert_series_equal(
+        plotted["original_grid"].astype(int),
+        grid["original_grid"].astype(int),
+        check_names=False,
+    )
     with pytest.raises(VisualizationInputError, match="Missing required columns"):
         create_grid_finish_plot(pd.DataFrame({"x": [1]}))
 
